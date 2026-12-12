@@ -14,6 +14,7 @@ permalink: /changelog/
   * ⚠️ **Breaking change**: `error_page_js.html` now shows the illustration in an `<img id="errorImage">` instead of an `<iframe>`. Apps that ship their own `error_style.css` for this page should check their `#errorImage` rules, which now apply to an `<img>`. [Bug 2067810](https://bugzilla.mozilla.org/show_bug.cgi?id=2067810)
 * **compose-base**
   * 🆕 Added an `AcornTheme` overload that takes a `Theme` and applies its colors, color scheme and gradients. [Bug 2101359](https://bugzilla.mozilla.org/show_bug.cgi?id=2101359)
+  * ⚠️ **Behavior change**: `StatusBadge(status: String, ...)` no longer uppercases `status`. Pass a string that is already cased for display. [Bug 2092187](https://bugzilla.mozilla.org/show_bug.cgi?id=2092187)
 * **feature-prompts**
     * Added `LoginDelegate.onSelectLogin`, invoked when a login is selected from the select login prompt before it is filled, e.g. to ask the user to authenticate first. [Bug 2081840](https://bugzilla.mozilla.org/show_bug.cgi?id=2081840)
 * **service-nimbus**
@@ -35,6 +36,11 @@ permalink: /changelog/
   * ⚠️ **Breaking change**: Renamed `HttpURLConnectionClient` to `HttpUrlConnectionClient`, following the Kotlin naming convention for acronyms. [Bug 2099034](https://bugzilla.mozilla.org/show_bug.cgi?id=2099034)
 * **support-utils**
   * ⚠️ **Breaking change**: Renamed `URLStringUtils`, `WebURLFinder` and `CreditCardIIN` to `UrlStringUtils`, `WebUrlFinder` and `CreditCardIin`, following the Kotlin naming convention for acronyms. [Bug 2099034](https://bugzilla.mozilla.org/show_bug.cgi?id=2099034)
+* **service-firefox-accounts**
+    * ⚠️ **Breaking change**: Moved `FxaService` and `FxaScope` to `concept-firefox-accounts`. Add the `org.mozilla.components:concept-firefox-accounts` dependency and import both types from `mozilla.components.concept.fxa`. [Bug 2085000](https://bugzilla.mozilla.org/show_bug.cgi?id=2085000)
+* **concept-sync**
+    * ⚠️ **Breaking change**: `AuthType` is now a sealed interface with a `services: Set<FxaService>` property. `AuthType.Signin`, `AuthType.Signup`, and `AuthType.Pairing` are now data classes. These types and `AuthType.OtherExternal` accept a set of services that defaults to empty. [Bug 2085000](https://bugzilla.mozilla.org/show_bug.cgi?id=2085000)
+    * ⚠️ **Breaking change**: `AuthFlowError` is now a sealed interface. Both error types accept a `services: Set<FxaService>` that defaults to empty. [Bug 2085000](https://bugzilla.mozilla.org/show_bug.cgi?id=2085000)
 
 # 163.0
 * **compose-base**

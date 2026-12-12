@@ -2153,20 +2153,20 @@
   <!-- Unsubmitted crash dialog negative button to never be asked for the submission -->
   <string name="unsubmitted_crash_requested_by_devs_dialog_never_button">Ne prikazuj više</string>
   <!-- Unsubmitted crash dialog negative button to never be asked for the submission, displayed in all capital letters. -->
-  <string name="unsubmitted_crash_requested_by_devs_dialog_never_button_2" tools:ignore="UnusedResources">NEMOJ VIŠE POKAZATI</string>
+  <string name="unsubmitted_crash_requested_by_devs_dialog_never_button_2">NEMOJ VIŠE POKAZATI</string>
   <!-- Unsubmitted crash dialog positive button to submit crash report -->
   <string name="unsubmitted_crash_dialog_positive_button_2">POŠALJI</string>
   <!-- Unsubmitted crash dialog positive button to submit crash report -->
   <string name="unsubmitted_crash_dialog_positive_button">Pošalji izvještaj o prekidu rada programa</string>
   <!-- Unsubmitted crash dialog positive button to submit crash report, displayed in all capital letters. -->
-  <string name="unsubmitted_crash_dialog_positive_button_3" tools:ignore="UnusedResources">POŠALJI IZVJEŠTAJ O PREKIDU RADA PROGRAMA</string>
+  <string name="unsubmitted_crash_dialog_positive_button_3">POŠALJI IZVJEŠTAJ O PREKIDU RADA PROGRAMA</string>
   <!-- Body text for crash report dialog. %s is the link text in the annotated string (ie. "Learn More") -->
   <string name="unsubmitted_crash_dialog_body">Izvještaji o prekidu rada programa nam pomažu dijagnosticirati i riješiti probleme s preglednikom. Izvještaji mogu uključivati osobne ili osjetljive podatke. %s</string>
   <string name="unsubmitted_crash_dialog_learn_more">Saznaj više</string>
   <!-- Unsubmitted crash dialog button to open a web page with more details on the feature and privacy policy -->
   <string name="unsubmitted_crash_requested_by_devs_learn_more">Saznaj više</string>
   <!-- Unsubmitted crash dialog button to open a web page with more details on the feature and privacy policy, displayed in all capital letters. -->
-  <string name="unsubmitted_crash_requested_by_devs_learn_more_2" tools:ignore="UnusedResources">SAZNAJ VIŠE</string>
+  <string name="unsubmitted_crash_requested_by_devs_learn_more_2">SAZNAJ VIŠE</string>
   <!--
     Bookmarks
 
@@ -3095,6 +3095,8 @@
   <string name="saved_login_hide_password">Sakrij lozinku</string>
   <!-- Message displayed in biometric prompt displayed for authentication before allowing users to view their passwords -->
   <string name="logins_biometric_prompt_message_2">Otključaj za prikaz tvojih spremljenih lozinki</string>
+  <!-- Message displayed in the authentication prompt shown, asking the user to unlock the device in order to use autofill with saved passwords. -->
+  <string name="logins_biometric_prompt_autofill_message">Otključaj za korištenje spremljenih lozinki</string>
   <!-- Button for unlocking logins on the biometric lock screen -->
   <string name="logins_biometric_unlock_button">Otključaj</string>
   <!-- Button for leaving logins on the biometric lock screen -->
@@ -4654,6 +4656,8 @@
   <string name="wrex_widget_wallpapers">Pozadine</string>
   <!-- Sports widget menu item to remove the widget from the homepage. -->
   <string name="wrex_widget_remove_widget">Ukloni widget</string>
+  <!-- Label shown on sports widget button to open the full calendar on the league webpage. -->
+  <string name="wrex_widget_full_calendar">Puni kalendar</string>
   <!-- Title used when sharing the team's matches page from the sports widget. %1$s is the app name (for example, "Firefox") and %2$s is the team name (for example, "Wrexham AFC"). -->
   <string name="wrex_widget_share_title">%1$s – %2$s</string>
   <!-- Sports widget match status label shown at full-time (abbreviated) - indicates the match has ended, after regulation and extra time have been played -->

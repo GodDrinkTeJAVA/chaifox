@@ -41,9 +41,9 @@ describe("the /watch command", () => {
       // The setup message reaches chat as resolved text, so compare it with
       // what its Fluent ID resolves to
       const setupText = new Localization(
-        ["preview/aiWindow.ftl"],
+        ["browser/aiWindow.ftl"],
         true
-      ).formatValueSync("smartwindow-agent-monitor-setup");
+      ).formatValueSync("smartwindow-tasks-chat-setup");
 
       const handled = AgentUI.tryHandleCommand({
         value: `${WATCH_COMMAND} the price drops below $200`,
@@ -109,7 +109,7 @@ describe("the /watch command", () => {
         );
         Assert.deepEqual(
           l10nMessages,
-          ["smartwindow-agent-monitor-page-not-watchable"],
+          ["smartwindow-tasks-chat-page-not-watchable"],
           `The page-not-watchable message is shown for "${contextPageUrl}"`
         );
       });
@@ -129,7 +129,7 @@ describe("the /watch command", () => {
         );
         Assert.deepEqual(
           l10nMessages,
-          ["smartwindow-agent-monitor-page-not-watchable"],
+          ["smartwindow-tasks-chat-page-not-watchable"],
           `The page-not-watchable message is shown for "${contextPageUrl}"`
         );
       });
@@ -149,7 +149,7 @@ describe("the /watch command", () => {
         );
         Assert.deepEqual(
           l10nMessages,
-          ["smartwindow-agent-monitor-page-not-watchable"],
+          ["smartwindow-tasks-chat-page-not-watchable"],
           `The page-not-watchable message is shown for "${contextPageUrl}"`
         );
       });
@@ -169,7 +169,7 @@ describe("the /watch command", () => {
         );
         Assert.deepEqual(
           l10nMessages,
-          ["smartwindow-agent-monitor-page-not-watchable"],
+          ["smartwindow-tasks-chat-page-not-watchable"],
           `The page-not-watchable message is shown for "${contextPageUrl}"`
         );
       });
@@ -302,7 +302,7 @@ describe("the /watch command", () => {
       Assert.ok(dismissed, "The create card is dismissed");
       Assert.equal(
         message.content.l10nId,
-        "smartwindow-agent-monitor-canceled",
+        "smartwindow-tasks-chat-canceled",
         "The setup prompt is replaced with the cancellation message"
       );
       Assert.equal(message.content.link, null, "No tasks link is carried over");
@@ -314,9 +314,9 @@ describe("the /watch command", () => {
 
       // The message is only shown through its Fluent ID, so check that the ID
       // resolves
-      const l10n = new Localization(["preview/aiWindow.ftl"], true);
+      const l10n = new Localization(["browser/aiWindow.ftl"], true);
       Assert.ok(
-        l10n.formatValueSync("smartwindow-agent-monitor-canceled"),
+        l10n.formatValueSync("smartwindow-tasks-chat-canceled"),
         "The cancellation message has a localized string"
       );
     });
@@ -632,8 +632,8 @@ describe("the /watch command", () => {
 
 describe("the /research command", () => {
   const PREF_RESEARCH_ENABLED = "browser.smartwindow.research.enabled";
-  const { Research } = ChromeUtils.importESModule(
-    "moz-src:///browser/components/aiwindow/models/agents/Research.sys.mjs"
+  const { ResearchAgent } = ChromeUtils.importESModule(
+    "moz-src:///browser/components/aiwindow/models/agents/ResearchAgent.sys.mjs"
   );
   let startReport;
 
@@ -664,7 +664,7 @@ describe("the /research command", () => {
   }
 
   beforeEach(() => {
-    startReport = sinon.stub(Research, "startReport").resolves();
+    startReport = sinon.stub(ResearchAgent, "startReport").resolves();
   });
 
   afterEach(() => {

@@ -687,6 +687,7 @@ export class TelemetryFeed {
      */
     const appLocale =
       // @ts-expect-error
+      // eslint-disable-next-line mozilla/valid-services-property
       Services.locale.appLocale ?? Services.locale.appLocaleAsBCP47;
     Glean.newtab.locale.set(appLocale);
   }
@@ -3602,11 +3603,7 @@ export class TelemetryFeed {
     const position = rows.findIndex(row => row?.url === url);
     if (position !== -1) {
       const row = rows[position];
-      const sponsored = !!(
-        row.sponsored_position ||
-        row.sponsored_tile_id ||
-        row.type === "SPOC"
-      );
+      const sponsored = !!(row.sponsored_position || row.sponsored_tile_id);
       this.#trackBrowserOpen(
         createdTabBrowser,
         sponsored ? "topsite_sponsored" : "topsite_organic",

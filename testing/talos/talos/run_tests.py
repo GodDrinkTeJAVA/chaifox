@@ -147,9 +147,6 @@ def run_tests(config, browser_config):
         test["setup"] = utils.interpolate(test["setup"])
         test["cleanup"] = utils.interpolate(test["cleanup"])
 
-        if not test.get("profile", False):
-            test["profile"] = config.get("profile")
-
     if mozinfo.os == "win":
         browser_config["extra_args"] = ["-wait-for-browser", "-no-deelevate"]
     else:
@@ -249,6 +246,7 @@ function FindProxyForURL(url, host) {{
 
     if config["gecko_profile"]:
         talos_results.add_extra_option("gecko-profile")
+        talos_results.add_tag("profiling")
 
     # differentiate fission vs non-fission results in perfherder
     if browser_config.get("fission", True):

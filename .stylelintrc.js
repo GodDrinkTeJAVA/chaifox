@@ -28,7 +28,6 @@ module.exports = {
   extends: ["stylelint-config-recommended"],
   plugins: [
     "./tools/lint/stylelint/stylelint-plugin-mozilla/index.mjs",
-    "@stylistic/stylelint-plugin",
     "stylelint-use-logical",
   ],
   ignoreFiles,
@@ -57,6 +56,7 @@ module.exports = {
           "light-dark" /* Used for color-scheme dependent colors */,
           "add" /* Used in mathml.css */,
           "-moz-symbolic-icon" /* Used for GTK icons */,
+          "contrast-color" /* Bug 2102489 can be removed when we bump packages */,
         ],
       },
     ],
@@ -311,18 +311,6 @@ module.exports = {
       customSyntax: "postcss-scss",
       extends: "stylelint-config-standard-scss",
       rules: {
-        "@stylistic/color-hex-case": "upper",
-        "@stylistic/indentation": 2,
-        "@stylistic/no-eol-whitespace": true,
-        "@stylistic/no-missing-end-of-source-newline": true,
-        "@stylistic/number-leading-zero": "always",
-        "@stylistic/number-no-trailing-zeros": true,
-        "@stylistic/string-quotes": [
-          "single",
-          {
-            avoidEscape: true,
-          },
-        ],
         "at-rule-disallowed-list": [
           ["debug", "warn", "error"],
           {
@@ -513,6 +501,12 @@ module.exports = {
       },
     },
     {
+      files: ["browser/**", "toolkit/**"],
+      rules: {
+        "stylelint-plugin-mozilla/no-uncommented-important": true,
+      },
+    },
+    {
       // These share a build and a large amount of styles, and use :has() too
       // extensively to disable it inline for now.
       name: "has-selector-rule-off",
@@ -523,6 +517,21 @@ module.exports = {
       ],
       rules: {
         "stylelint-plugin-mozilla/no-has-selector": null,
+      },
+    },
+    {
+      // Test stylesheets use !important as test data, and the other three
+      // directories ban it outright with declaration-no-important.
+      name: "uncommented-important-rule-off",
+      files: [
+        "**/test/**",
+        "**/tests/**",
+        "browser/components/aboutwelcome/**",
+        "browser/components/asrouter/**",
+        "browser/extensions/newtab/**",
+      ],
+      rules: {
+        "stylelint-plugin-mozilla/no-uncommented-important": null,
       },
     },
     {

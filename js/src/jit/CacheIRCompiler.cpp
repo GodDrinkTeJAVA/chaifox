@@ -7421,7 +7421,7 @@ bool CacheIRCompiler::emitStoreDenseElementHole(ObjOperandId objId,
   // slightly less efficient code on x86.
   Register spectreTemp = InvalidReg;
 
-  Label storeSkipPreBarrier;
+  Label done;
   if (handleAdd) {
     // Bounds check.
     Label inBounds, outOfBounds;
@@ -7429,11 +7429,11 @@ bool CacheIRCompiler::emitStoreDenseElementHole(ObjOperandId objId,
     masm.jump(&inBounds);
 
     masm.bind(&outOfBounds);
-    masm.prepareOOBStoreElement(obj, index, scratch, spectreTemp,
-                                failure->label(), liveVolatileRegs());
 
     // Skip EmitPreBarrier as the memory is uninitialized.
-    masm.jump(&storeSkipPreBarrier);
+    masm.storeOOBElement(obj, index, scratch, val, spectreTemp,
+                         failure->label(), liveVolatileRegs());
+    masm.jump(&done);
 
     masm.bind(&inBounds);
   } else {
@@ -7442,10 +7442,9 @@ bool CacheIRCompiler::emitStoreDenseElementHole(ObjOperandId objId,
   }
 
   EmitPreBarrier(masm, element, MIRType::Value);
-
-  masm.bind(&storeSkipPreBarrier);
   EmitStoreDenseElement(masm, val, element);
 
+  masm.bind(&done);
   emitPostBarrierElement(obj, val, scratch, index);
   return true;
 }
@@ -7509,13 +7508,16 @@ bool CacheIRCompiler::emitArrayPush(ObjOperandId objId, ValOperandId rhsId) {
 
   masm.bind(&addNewElement);
 
+  // Store the value. This must happen before we increment initLength so that
+  // concurrent marking cannot observe an uninitialized element.
+  BaseObjectElementIndex element(scratch, scratchLength);
+  masm.storeValue(val, element);
+  masm.maybeSleepForConcurrentMarkingMutatorDelays(liveVolatileRegs(), scratch);
+
   // Increment initLength and length.
   masm.add32(Imm32(1), elementsInitLength);
   masm.add32(Imm32(1), elementsLength);
 
-  // Store the value.
-  BaseObjectElementIndex element(scratch, scratchLength);
-  masm.storeValue(val, element);
   emitPostBarrierElement(obj, val, scratch, scratchLength);
 
   // Return value is new length.

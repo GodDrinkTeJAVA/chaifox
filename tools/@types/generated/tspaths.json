@@ -361,9 +361,6 @@
       "chrome://browser/content/preferences/FocusHistory.mjs": [
         "../../../browser/components/preferences/FocusHistory.mjs"
       ],
-      "chrome://browser/content/preferences/OnDeviceModelManager.mjs": [
-        "../../../browser/components/preferences/OnDeviceModelManager.mjs"
-      ],
       "chrome://browser/content/preferences/config/LegacyPaneMappings.mjs": [
         "../../../browser/components/preferences/config/LegacyPaneMappings.mjs"
       ],
@@ -1695,9 +1692,6 @@
       ],
       "resource:///modules/Sanitizer.sys.mjs": [
         "../../../browser/modules/Sanitizer.sys.mjs"
-      ],
-      "resource:///modules/SelectionChangedMenulist.sys.mjs": [
-        "../../../browser/modules/SelectionChangedMenulist.sys.mjs"
       ],
       "resource:///modules/SiteDataManager.sys.mjs": [
         "../../../browser/modules/SiteDataManager.sys.mjs"

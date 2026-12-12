@@ -62,6 +62,10 @@ class nsHtml5TreeBuilder::SanitizerState {
 
   bool CommentsAllowed() const { return mSanitizer->CommentsAllowed(); }
 
+  bool ShouldAllowProcessingInstruction(nsAtom* aTarget) const {
+    return mSanitizer->ShouldAllowProcessingInstruction(aTarget);
+  }
+
   // Runs the configuration against a start tag token, once per token:
   // removes the disallowed attributes from aAttributes in place and remembers
   // what the configuration does with the element the token creates, for the
@@ -231,8 +235,17 @@ class nsHtml5TreeBuilder::SanitizerState {
   // attempt counts: the adoption agency algorithm re-inserts elements it has
   // already placed, which must not move the recorded location.
   mozilla::Maybe<Location> ResolveLocationForChild(
-      nsIContent* aChild, nsIContent* aParent, nsIContent* aBefore = nullptr) {
+      nsIContent* aChild, nsIContent* aParent, nsHtml5DocumentBuilder* aBuilder,
+      nsIContent* aBefore = nullptr) {
     Location location = LocationFor(aParent, aBefore);
+    if (!location.mBefore) {
+      // Resolve template patching now, so the CanInsert() check below runs
+      // against the parent the content is actually inserted into.
+      nsHtml5TreeOperation::PatchingLocation resolved =
+          nsHtml5TreeOperation::ResolvePatchingLocation(location.mParent,
+                                                        aBuilder);
+      location = {resolved.mParent, resolved.mBefore};
+    }
     auto entry = mDropped.Lookup(aChild);
     if (!entry) {
       return mozilla::Some(location);
@@ -458,24 +471,44 @@ nsIContentHandle* nsHtml5TreeBuilder::createElement(
   if (mBuilder) {
     nsIContent* intendedParent =
         aIntendedParent ? static_cast<nsIContent*>(aIntendedParent) : nullptr;
+    nsIContent* insertionParent =
+        intendedParent ? nsHtml5TreeOperation::ResolvePatchingLocation(
+                             intendedParent, mBuilder)
+                             .mParent
+                       : nullptr;
 
     // intendedParent == nullptr is a special case where the
     // intended parent is the document. FIXME(emilio): Seems using
     // mBuilder->GetNodeInfoManager() should always be fine?
-    nsNodeInfoManager* nodeInfoManager = intendedParent
-                                             ? intendedParent->NodeInfoManager()
-                                             : mBuilder->GetNodeInfoManager();
+    nsNodeInfoManager* nodeInfoManager =
+        insertionParent ? insertionParent->NodeInfoManager()
+                        : mBuilder->GetNodeInfoManager();
 
+    mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
+        contextRegistry = mCustomElementRegistry;
     if (MOZ_UNLIKELY(mSanitizerState)) {
       mSanitizerState->EnsureTokenSanitized(aNamespace, aName, aAttributes);
+      if (mSanitizerState->TokenAction() !=
+          mozilla::dom::SanitizerElementAction::Keep) {
+        // An element the sanitizer does not keep is never inserted; a null
+        // registry keeps it, and by inheritance its subtree, from enqueuing
+        // custom element reactions.
+        insertionParent = nullptr;
+        contextRegistry =
+            mozilla::Some(RefPtr<mozilla::dom::CustomElementRegistry>(nullptr));
+      } else if (insertionParent) {
+        // A kept child of a "Replace with children" element is created
+        // against the parent it is actually inserted into.
+        insertionParent = mSanitizerState->LocationFor(insertionParent).mParent;
+      }
     }
 
     nsIContent* elem;
     if (aNamespace == kNameSpaceID_XHTML) {
       elem = nsHtml5TreeOperation::CreateHTMLElement(
           aName, aAttributes, mozilla::dom::FROM_PARSER_FRAGMENT,
-          nodeInfoManager, mBuilder, aCreator.html, intendedParent,
-          mCustomElementRegistry);
+          nodeInfoManager, mBuilder, aCreator.html, insertionParent,
+          contextRegistry);
     } else if (aNamespace == kNameSpaceID_SVG) {
       elem = nsHtml5TreeOperation::CreateSVGElement(
           aName, aAttributes, mozilla::dom::FROM_PARSER_FRAGMENT,
@@ -1212,7 +1245,7 @@ void nsHtml5TreeBuilder::detachFromParent(nsIContentHandle* aElement) {
 void nsHtml5TreeBuilder::SanitizedAppendElement(nsIContent* aChild,
                                                 nsIContent* aParent) {
   mozilla::Maybe<SanitizerState::Location> location =
-      mSanitizerState->ResolveLocationForChild(aChild, aParent);
+      mSanitizerState->ResolveLocationForChild(aChild, aParent, mBuilder);
   if (!location) {
     return;
   }
@@ -1292,8 +1325,12 @@ void nsHtml5TreeBuilder::SanitizedFosterParentCharacters(
       SanitizerState::FosterLocation(aStackParent, aTable);
   SanitizerState::Location location =
       mSanitizerState->LocationFor(foster.mParent, foster.mBefore);
-  nsresult rv = nsHtml5TreeOperation::InsertTextBefore(
-      aBuffer, aLength, location.mParent, location.mBefore, mBuilder);
+  nsresult rv =
+      location.mBefore
+          ? nsHtml5TreeOperation::InsertTextBefore(
+                aBuffer, aLength, location.mParent, location.mBefore, mBuilder)
+          : nsHtml5TreeOperation::AppendText(aBuffer, aLength, location.mParent,
+                                             mBuilder);
   if (NS_FAILED(rv)) {
     MarkAsBrokenAndRequestSuspensionWithBuilder(rv);
   }
@@ -1305,7 +1342,7 @@ void nsHtml5TreeBuilder::SanitizedFosterParentChild(nsIContent* aChild,
   SanitizerState::Location foster =
       SanitizerState::FosterLocation(aStackParent, aTable);
   mozilla::Maybe<SanitizerState::Location> location =
-      mSanitizerState->ResolveLocationForChild(aChild, foster.mParent,
+      mSanitizerState->ResolveLocationForChild(aChild, foster.mParent, mBuilder,
                                                foster.mBefore);
   if (!location) {
     return;
@@ -1402,8 +1439,15 @@ void nsHtml5TreeBuilder::SanitizedAppendCharacters(nsIContent* aParent,
                                                    char16_t* aBuffer,
                                                    int32_t aLength) {
   SanitizerState::Location location = mSanitizerState->LocationFor(aParent);
-  nsresult rv = nsHtml5TreeOperation::InsertTextBefore(
-      aBuffer, aLength, location.mParent, location.mBefore, mBuilder);
+  // AppendText() resolves template patching before it looks for a text node
+  // to merge with, so dropping an element between two runs of patched text
+  // still yields a single text node.
+  nsresult rv =
+      location.mBefore
+          ? nsHtml5TreeOperation::InsertTextBefore(
+                aBuffer, aLength, location.mParent, location.mBefore, mBuilder)
+          : nsHtml5TreeOperation::AppendText(aBuffer, aLength, location.mParent,
+                                             mBuilder);
   if (NS_FAILED(rv)) {
     MarkAsBrokenAndRequestSuspensionWithBuilder(rv);
   }
@@ -1587,7 +1631,12 @@ void nsHtml5TreeBuilder::appendProcessingInstruction(nsIContentHandle* aParent,
     nsDependentSubstring data(aBuffer, aLength);
     nsresult rv;
     if (MOZ_UNLIKELY(mSanitizerState)) {
-      if (!mSanitizerState->CommentsAllowed()) {
+      // https://html.spec.whatwg.org/#insert-a-processing-instruction
+      // Step 2. If the parser's parser sanitizer configuration is non-null
+      // and the parser's parser sanitizer configuration does not allow
+      // processing instruction target piTarget, then return.
+      RefPtr<nsAtom> targetAtom = NS_AtomizeMainThread(target);
+      if (!mSanitizerState->ShouldAllowProcessingInstruction(targetAtom)) {
         return;
       }
       SanitizerState::Location location =
@@ -1849,6 +1898,17 @@ void nsHtml5TreeBuilder::elementPopped(int32_t aNamespace, nsAtom* aName,
     }
     opDoneAddingChildren operation(aElement);
     treeOp->Init(mozilla::AsVariant(operation));
+  }
+
+  if (aNamespace == kNameSpaceID_XHTML && aName == nsGkAtoms::_template &&
+      mozilla::StaticPrefs::dom_template_for_enabled()) {
+    if (mBuilder) {
+      nsHtml5TreeOperation::FinishTemplatePatching(
+          static_cast<nsIContent*>(aElement), mBuilder);
+    } else {
+      opFinishTemplatePatching operation(aElement);
+      mOpQueue.AppendElement()->Init(mozilla::AsVariant(operation));
+    }
   }
 
   if (aNamespace == kNameSpaceID_MathML) {

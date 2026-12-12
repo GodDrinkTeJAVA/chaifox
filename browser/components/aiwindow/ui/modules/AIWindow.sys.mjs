@@ -71,6 +71,8 @@ const lazy = XPCOMUtils.declareLazy({
     "moz-src:///browser/components/aiwindow/models/memories/MemoriesSchedulers.sys.mjs",
   MonitorAgent:
     "moz-src:///browser/components/aiwindow/models/agents/MonitorAgent.sys.mjs",
+  ResearchAgent:
+    "moz-src:///browser/components/aiwindow/models/agents/ResearchAgent.sys.mjs",
   SmartActionsToolbar:
     "moz-src:///browser/components/aiwindow/ui/modules/SmartActionsToolbar.sys.mjs",
   SmartWindowLocation:
@@ -297,6 +299,7 @@ export const AIWindow = {
       this._onAccountLogout();
     }
     lazy.MonitorAgent.onBlockedStateChanged().catch(console.error);
+    lazy.ResearchAgent.onBlockedStateChanged().catch(console.error);
   },
 
   get isDefaultWindow() {
@@ -638,8 +641,9 @@ export const AIWindow = {
 
   /**
    * Creates a Smart Page from the given tabs without involving a chat. The
-   * selected tab shows its progress in an infobar, then offers to open it.
-   * Closing that tab or its window stops creation.
+   * selected tab shows its progress in an infobar, then offers to open it or
+   * says it could not be created. Closing that tab or its window stops
+   * creation.
    *
    * @param {Window} win
    * @param {string[]} urls - Non-http(s) URLs are dropped since the model
@@ -684,7 +688,7 @@ export const AIWindow = {
       return;
     }
     if (!result?.uiData) {
-      notification.close();
+      await notification.showFailed();
       return;
     }
     await notification.showReady(result.uiData.properties);
@@ -1069,7 +1073,7 @@ export const AIWindow = {
 
   // AIFeature interface implementation
   // (see toolkit/components/ml/AIFeature.sys.mjs and
-  // browser/components/preferences/OnDeviceModelManager.mjs)
+  // browser/components/preferences/OnDeviceModelManager.sys.mjs)
   /**
    * Returns the unique identifier
    *

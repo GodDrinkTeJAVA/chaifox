@@ -39,35 +39,6 @@ The following documents all testing we have for Raptor.
 Standard benchmarks are third-party tests (i.e. Speedometer) that we have integrated into Raptor to run per-commit in our production CI. To update any of these benchmarks, see [Updating Benchmark Tests](browsertime.md#updating-benchmark-tests).
 
 
-(ares6-b)=
-
-::::{dropdown} ares6
-:class-container: anchor-id-ares6-b
-
-* **Command to Run Locally**
-
-  ```
-  ./mach raptor -t ares6
-  ```
-
-**Owner**: :jandem and SpiderMonkey Team
-
-* **alert threshold**: 2.0
-* **apps**: firefox, chrome, safari
-* **expected**: pass
-* **expose browser profiler**: true
-* **gecko profile interval**: 1
-* **link searchfox**: {searchfox}`testing/raptor/raptor/tests/benchmarks/ares6.toml#16`
-* **lower is better**: true
-* **page cycles**: 4
-* **page timeout**: 270000
-* **subtest lower is better**: true
-* **subtest unit**: ms
-* **test url**: <http://\<host\>:\<port\>/ARES-6/index.html?raptor>
-* **type**: benchmark
-* **unit**: ms
-::::
-
 (assorted-dom-b)=
 
 ::::{dropdown} assorted-dom
@@ -263,59 +234,6 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
 :::
 
 
-::::
-
-(jetstream2-b)=
-
-::::{dropdown} jetstream2
-:class-container: anchor-id-jetstream2-b
-
-* **Command to Run Locally**
-
-  ```
-  ./mach raptor -t jetstream2
-  ```
-
-**Owner**: :jandem and SpiderMonkey Team
-
-* **alert threshold**: 2.0
-* **apps**: fenix, geckoview, chrome-m, cstm-car-m
-* **expected**: pass
-* **expose browser profiler**: true
-* **gecko profile interval**: 1
-* **link searchfox**: {searchfox}`testing/raptor/raptor/tests/benchmarks/jetstream2-mobile.toml#17`
-* **lower is better**: false
-* **page cycles**: 4
-* **page timeout**: 2000000
-* **repository**: https://github.com/mozilla/perf-automation
-* **repository path**: benchmarks/JetStream2
-* **repository revision**: 61332db584026b73e37066d717a162825408c36b
-* **sparse checkout**: true
-* **subtest lower is better**: false
-* **subtest unit**: score
-* **test url**: <http://\<host\>:\<port\>/index.html?raptor>
-* **type**: benchmark
-* **unit**: score
-**Owner**: :jandem and SpiderMonkey Team
-
-* **alert threshold**: 2.0
-* **apps**: firefox, chrome, safari, custom-car
-* **expected**: pass
-* **expose browser profiler**: true
-* **gecko profile interval**: 1
-* **link searchfox**: {searchfox}`testing/raptor/raptor/tests/benchmarks/jetstream2.toml#17`
-* **lower is better**: false
-* **page cycles**: 4
-* **page timeout**: 2000000
-* **repository**: https://github.com/mozilla/perf-automation
-* **repository path**: benchmarks/JetStream2
-* **repository revision**: 6acd3f58f12dbd71cf4743666cad305862681630
-* **sparse checkout**: true
-* **subtest lower is better**: false
-* **subtest unit**: score
-* **test url**: <http://\<host\>:\<port\>/index.html?raptor>
-* **type**: benchmark
-* **unit**: score
 ::::
 
 (jetstream3-b)=
@@ -3614,7 +3532,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - mozilla-release
   - mozilla-beta
 * - **browsertime-benchmark-speedometer3-mobile-fenix**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -3636,7 +3554,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - mozilla-release
   - mozilla-beta
 * - **browsertime-benchmark-speedometer3-mobile-chrome-m**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -3646,7 +3564,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - ❌
   - ❌
 * - **browsertime-benchmark-speedometer3-mobile-fenix**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -3668,7 +3586,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - mozilla-release
   - mozilla-beta
 * - **browsertime-benchmark-speedometer3-mobile-fenix**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -3690,7 +3608,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - mozilla-release
   - mozilla-beta
 * - **browsertime-benchmark-speedometer3-mobile-chrome-m**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -3700,7 +3618,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - ❌
   - ❌
 * - **browsertime-benchmark-speedometer3-mobile-fenix**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -4196,7 +4114,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - mozilla-release
   - mozilla-beta
 * - **browsertime-benchmark-speedometer3-mobile-fenix**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -4218,7 +4136,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - mozilla-release
   - mozilla-beta
 * - **browsertime-benchmark-speedometer3-mobile-chrome-m**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -4228,7 +4146,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - ❌
   - ❌
 * - **browsertime-benchmark-speedometer3-mobile-fenix**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -4250,7 +4168,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - mozilla-release
   - mozilla-beta
 * - **browsertime-benchmark-speedometer3-mobile-fenix**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -4272,7 +4190,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - mozilla-release
   - mozilla-beta
 * - **browsertime-benchmark-speedometer3-mobile-chrome-m**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -4282,7 +4200,7 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
   - ❌
   - ❌
 * - **browsertime-benchmark-speedometer3-mobile-fenix**
-  - ✅
+  - ❌
   - ❌
   - ❌
   - ❌
@@ -5594,33 +5512,6 @@ Standard benchmarks are third-party tests (i.e. Speedometer) that we have integr
 :::
 
 
-::::
-
-(sunspider-b)=
-
-::::{dropdown} sunspider
-:class-container: anchor-id-sunspider-b
-
-* **Command to Run Locally**
-
-  ```
-  ./mach raptor -t sunspider
-  ```
-
-**Owner**: :jandem and SpiderMonkey Team
-
-* **alert threshold**: 2.0
-* **apps**: firefox, chrome, safari
-* **expected**: pass
-* **expose browser profiler**: true
-* **gecko profile interval**: 1
-* **link searchfox**: {searchfox}`testing/raptor/raptor/tests/benchmarks/sunspider.toml#10`
-* **lower is better**: true
-* **page cycles**: 5
-* **page timeout**: 55000
-* **test url**: <http://\<host\>:\<port\>/SunSpider/sunspider-1.0.1/sunspider-1.0.1/driver.html?raptor>
-* **type**: benchmark
-* **unit**: ms
 ::::
 
 (twitch-animation-b)=

@@ -303,7 +303,7 @@ gn:
     fetch:
         type: git
         repo: https://gn.googlesource.com/gn
-        revision: 6b0190f746976a2e3b26ed529a9d487ae2587868
+        revision: 0e41dcd9b564dc1b48a4bc10e4a88eeb8724eea7
 
 grcov:
     description: grcov source code
@@ -383,13 +383,13 @@ clang-trunk:
 # We build stable rust from source so the resulting compiler acts as a nightly
 # rust compiler, allowing to use unstable features like -Zbuild-std and
 # sanitizers.
-rust-1.99.1:
-    description: Rust 1.99.1 source code
+rust-1.100.1:
+    description: Rust 1.100.1 source code
     fetch:
         type: git
         include-dot-git: true
         repo: https://github.com/rust-lang/rust/
-        revision: 58cf8f9c35b355199727627d07ae34a4e2846d67
+        revision: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
 
 rust-nightly:
     description: Rust nightly source code
@@ -897,7 +897,7 @@ firefox-profiler:
     fetch:
         type: git
         repo: https://github.com/firefox-devtools/profiler
-        revision: b0963c87c850fabc7344a07167f8733ce6e6b716
+        revision: e8f3149158a30636f263c307c4f3755d38078c68
 
 # See https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads
 # We can't catch regressions from these updates in CI. Testing should focus on

@@ -290,10 +290,9 @@ def accept_raptor_android_build(platform):
         return False
     if "shippable" not in platform:
         return False
-    if "p6" in platform and "aarch64" in platform:
-        return True
-    if "s24" in platform and "aarch64" in platform:
-        return True
+    # Bug 2096592 - p6 and s24 are disabled until their Python is upgraded.
+    if "p6" in platform or "s24" in platform:
+        return False
     if "a55" in platform and "aarch64" in platform:
         return True
     return False
@@ -747,6 +746,28 @@ def target_tasks_promote_desktop(full_task_graph, parameters, graph_config):
             return True
 
     return [l for l, t in full_task_graph.tasks.items() if filter(t)]
+
+
+@register_target_task("promote_partner")
+def target_tasks_promote_partner(full_task_graph, parameters, graph_config):
+    kinds = []
+    if parameters["release_enable_partner_repack"]:
+        kinds.append("release-partner-repack")
+    if parameters["release_enable_partner_attribution"]:
+        kinds.append("release-partner-attribution")
+    return [
+        label
+        for label, task in full_task_graph.tasks.items()
+        if task.kind.startswith(tuple(kinds))
+        and task.attributes.get("shipping_phase") == "promote"
+    ]
+
+
+@register_target_task("push_partner")
+def target_tasks_push_partner(full_task_graph, parameters, graph_config):
+    return [
+        label for label in full_task_graph.tasks if label == "firefox-push-to-release"
+    ]
 
 
 @register_target_task("push_desktop")
