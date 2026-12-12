@@ -5,6 +5,7 @@
 package org.mozilla.fenix.browser.scrollbar
 
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -13,12 +14,21 @@ import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.widget.FrameLayout
 import androidx.annotation.VisibleForTesting
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import com.google.android.material.R as materialR
 import com.google.android.material.color.MaterialColors
 import kotlin.math.roundToInt
+
+/** Horizontal side of the browser viewport where the page scrollbar is displayed. */
+enum class PageScrollbarPosition {
+    LEFT,
+    RIGHT,
+}
 
 /**
  * Overlay vertical scrollbar for web pages that fades in during scrolling and supports dragging to scrub across the
@@ -72,6 +82,10 @@ constructor(
 
     @VisibleForTesting internal var isScrollable: Boolean = false
 
+    /** Side of the viewport where this scrollbar is positioned. */
+    var position: PageScrollbarPosition = PageScrollbarPosition.RIGHT
+        private set
+
     /** True while the user is actively dragging the scrollbar thumb. */
     var isDragging: Boolean = false
         private set
@@ -90,6 +104,45 @@ constructor(
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    /** Updates which horizontal edge of the viewport displays the scrollbar. */
+    @SuppressLint("RtlHardcoded")
+    fun setPosition(newPosition: PageScrollbarPosition) {
+        val targetGravity =
+            if (newPosition == PageScrollbarPosition.LEFT) {
+                Gravity.LEFT
+            } else {
+                Gravity.RIGHT
+            }
+
+        var gravityChanged = false
+        when (val params = layoutParams) {
+            is CoordinatorLayout.LayoutParams -> {
+                if (params.gravity != targetGravity) {
+                    params.gravity = targetGravity
+                    layoutParams = params
+                    gravityChanged = true
+                }
+            }
+            is FrameLayout.LayoutParams -> {
+                if (params.gravity != targetGravity) {
+                    params.gravity = targetGravity
+                    layoutParams = params
+                    gravityChanged = true
+                }
+            }
+        }
+
+        if (position == newPosition && !gravityChanged) {
+            return
+        }
+
+        position = newPosition
+        if (gravityChanged) {
+            requestLayout()
+        }
+        invalidate()
     }
 
     /** Updates the vertical bounds (in parent coordinates) available for the scrollbar track. */
@@ -196,8 +249,12 @@ constructor(
         val thumbTop = trackTop + scrollFraction * maxTravel
         val thumbWidth = if (isDragging) thumbWidthDraggingPx else thumbWidthIdlePx
 
-        val isRtl = layoutDirection == LAYOUT_DIRECTION_RTL
-        val left = if (isRtl) thumbEndMarginPx else (width - thumbEndMarginPx - thumbWidth)
+        val left =
+            if (position == PageScrollbarPosition.LEFT) {
+                thumbEndMarginPx
+            } else {
+                width - thumbEndMarginPx - thumbWidth
+            }
         val right = left + thumbWidth
 
         outRect.set(left, thumbTop, right, thumbTop + thumbHeight)

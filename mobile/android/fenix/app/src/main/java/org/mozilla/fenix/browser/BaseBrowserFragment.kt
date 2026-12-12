@@ -1313,6 +1313,7 @@ abstract class BaseBrowserFragment :
                         val visibleBottom = (visibleTop + visibleHeight).coerceAtMost(binding.browserLayout.height)
                         visibleTop to visibleBottom
                     },
+                    getPosition = { context.components.settings.pageScrollbarPosition },
                     customTabSessionId = customTabSessionId,
                 ),
             owner = this,

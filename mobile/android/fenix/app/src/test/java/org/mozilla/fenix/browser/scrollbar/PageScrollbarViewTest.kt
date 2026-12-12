@@ -6,8 +6,10 @@ package org.mozilla.fenix.browser.scrollbar
 
 import android.graphics.RectF
 import android.os.Looper
+import android.view.Gravity
 import android.view.MotionEvent
-import android.view.View
+import android.view.ViewGroup
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import java.util.concurrent.TimeUnit
 import mozilla.components.support.test.robolectric.testContext
 import org.junit.Assert.assertEquals
@@ -121,13 +123,21 @@ class PageScrollbarViewTest {
     }
 
     @Test
-    fun `GIVEN RTL layout WHEN computing thumb rect THEN aligns thumb to start edge`() {
-        view.layoutDirection = View.LAYOUT_DIRECTION_RTL
+    fun `GIVEN left and right position settings WHEN setPosition is called THEN aligns thumb and gravity accordingly`() {
+        view.layoutParams = CoordinatorLayout.LayoutParams(36, ViewGroup.LayoutParams.MATCH_PARENT)
         view.updateScrollState(scrollFraction = 0.5f, viewportToContentRatio = 0.2f, show = true)
 
-        val thumb = RectF()
-        assertTrue(view.computeThumbRect(thumb))
-        assertTrue(thumb.left < view.width / 2f)
+        view.setPosition(PageScrollbarPosition.LEFT)
+        val leftThumb = RectF()
+        assertTrue(view.computeThumbRect(leftThumb))
+        assertTrue(leftThumb.left < view.width / 2f)
+        assertEquals(Gravity.LEFT, (view.layoutParams as CoordinatorLayout.LayoutParams).gravity)
+
+        view.setPosition(PageScrollbarPosition.RIGHT)
+        val rightThumb = RectF()
+        assertTrue(view.computeThumbRect(rightThumb))
+        assertTrue(rightThumb.left > view.width / 2f)
+        assertEquals(Gravity.RIGHT, (view.layoutParams as CoordinatorLayout.LayoutParams).gravity)
     }
 
     @Test

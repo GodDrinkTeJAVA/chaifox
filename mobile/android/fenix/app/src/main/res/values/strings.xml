@@ -1310,6 +1310,10 @@
     <string name="preference_gestures_dynamic_toolbar">Scroll to hide toolbar</string>
     <!-- Preference for showing a draggable scrollbar while scrolling web pages -->
     <string name="preference_gestures_page_scrollbar">Show scrollbar</string>
+    <!-- Preference for positioning the draggable scrollbar on the left side -->
+    <string name="preference_gestures_page_scrollbar_left">Left</string>
+    <!-- Preference for positioning the draggable scrollbar on the right side -->
+    <string name="preference_gestures_page_scrollbar_right">Right</string>
     <!-- Preference for showing the opened tabs by swiping up on the toolbar-->
     <string name="preference_gestures_swipe_toolbar_show_tabs_2">Swipe toolbar vertically to see open tabs</string>
     <!-- Preference for switching tabs by swiping horizontally on the addressbar -->

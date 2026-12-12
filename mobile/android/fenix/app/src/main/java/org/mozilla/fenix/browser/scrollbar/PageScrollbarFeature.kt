@@ -31,6 +31,7 @@ class PageScrollbarFeature(
     private val scrollbarView: PageScrollbarView,
     private val isEnabled: () -> Boolean,
     private val getTrackBounds: () -> Pair<Int, Int>,
+    private val getPosition: () -> PageScrollbarPosition = { PageScrollbarPosition.RIGHT },
     private val customTabSessionId: String? = null,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val clockMs: () -> Long = SystemClock::uptimeMillis,
@@ -59,6 +60,7 @@ class PageScrollbarFeature(
         scrollbarView.onDragStart = ::onDragStart
         scrollbarView.onDragScroll = ::onDragScroll
         scrollbarView.onDragEnd = ::onDragEnd
+        scrollbarView.setPosition(getPosition())
 
         if (!isEnabled()) {
             scrollbarView.hideImmediately()
@@ -135,6 +137,7 @@ class PageScrollbarFeature(
         currentScrollXCss = state.scrollX
         currentZoom = state.zoom.takeIf { it > 0f } ?: 1f
 
+        scrollbarView.setPosition(getPosition())
         val (trackTop, trackBottom) = getTrackBounds()
         scrollbarView.updateTrackBounds(trackTop, trackBottom)
 

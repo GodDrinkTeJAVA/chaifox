@@ -54,6 +54,7 @@ import org.mozilla.fenix.GleanMetrics.TopSites
 import org.mozilla.fenix.R
 import org.mozilla.fenix.autofill.address.RegionAddressFeatureGate
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode
+import org.mozilla.fenix.browser.scrollbar.PageScrollbarPosition
 import org.mozilla.fenix.components.lens.CameraMode
 import org.mozilla.fenix.components.settings.counterPreference
 import org.mozilla.fenix.components.settings.featureFlagBooleanPreference
@@ -2382,6 +2383,21 @@ class Settings(
             appContext.getPreferenceKey(R.string.pref_key_page_scrollbar),
             default = true,
         )
+
+    var shouldShowPageScrollbarOnLeft by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_page_scrollbar_left),
+            default = false,
+            persistDefaultIfNotExists = true,
+        )
+
+    val pageScrollbarPosition: PageScrollbarPosition
+        get() =
+            if (shouldShowPageScrollbarOnLeft) {
+                PageScrollbarPosition.LEFT
+            } else {
+                PageScrollbarPosition.RIGHT
+            }
 
     var useNewDynamicToolbarBehaviour by
         booleanPreference(

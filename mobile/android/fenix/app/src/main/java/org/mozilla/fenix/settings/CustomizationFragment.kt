@@ -30,6 +30,7 @@ import org.mozilla.fenix.GleanMetrics.CustomizeMenu
 import org.mozilla.fenix.GleanMetrics.PullToRefreshInBrowser
 import org.mozilla.fenix.GleanMetrics.ToolbarSettings
 import org.mozilla.fenix.R
+import org.mozilla.fenix.browser.scrollbar.PageScrollbarPosition
 import org.mozilla.fenix.components.toolbar.ToolbarPosition
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.components
@@ -409,9 +410,32 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
             isChecked = context.components.settings.isDynamicToolbarEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
+        val pageScrollbarLeftPreference =
+            requirePreference<RadioButtonPreference>(R.string.pref_key_page_scrollbar_left)
+        val pageScrollbarRightPreference =
+            requirePreference<RadioButtonPreference>(R.string.pref_key_page_scrollbar_right)
+        val settings = requireComponents.settings
+        val pageScrollbarPosition = settings.pageScrollbarPosition
+        pageScrollbarLeftPreference.setCheckedWithoutClickListener(pageScrollbarPosition == PageScrollbarPosition.LEFT)
+        pageScrollbarRightPreference.setCheckedWithoutClickListener(
+            pageScrollbarPosition == PageScrollbarPosition.RIGHT
+        )
+        addToRadioGroup(pageScrollbarLeftPreference, pageScrollbarRightPreference)
+
+        val updatePageScrollbarPositionVisibility = { visible: Boolean ->
+            pageScrollbarLeftPreference.isVisible = visible
+            pageScrollbarRightPreference.isVisible = visible
+        }
+
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_page_scrollbar).apply {
-            isChecked = context.components.settings.isPageScrollbarEnabled
-            onPreferenceChangeListener = SharedPreferenceUpdater()
+            isChecked = settings.isPageScrollbarEnabled
+            updatePageScrollbarPositionVisibility(isChecked)
+            setOnPreferenceChangeListener { _, newValue ->
+                val enabled = newValue as Boolean
+                settings.isPageScrollbarEnabled = enabled
+                updatePageScrollbarPositionVisibility(enabled)
+                true
+            }
         }
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_swipe_toolbar_switch_tabs).apply {
             isChecked = context.components.settings.isSwipeToolbarToSwitchTabsEnabled

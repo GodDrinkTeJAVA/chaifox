@@ -37,6 +37,7 @@ class PageScrollbarFeatureTest {
     private lateinit var engineView: FakeEngineView
     private lateinit var scrollbarView: PageScrollbarView
     private var scrollbarEnabled = true
+    private var scrollbarPosition = PageScrollbarPosition.RIGHT
     private var currentTimeMs = 1000L
 
     @Before
@@ -49,6 +50,7 @@ class PageScrollbarFeatureTest {
                 layout(0, 0, 36, 1000)
             }
         scrollbarEnabled = true
+        scrollbarPosition = PageScrollbarPosition.RIGHT
         currentTimeMs = 1000L
     }
 
@@ -148,6 +150,20 @@ class PageScrollbarFeatureTest {
         feature.stop()
     }
 
+    @Test
+    fun `GIVEN left position preference WHEN feature starts and updates THEN positions scrollbar on left`() {
+        scrollbarPosition = PageScrollbarPosition.LEFT
+        val feature = createFeature()
+        feature.start()
+
+        assertEquals(PageScrollbarPosition.LEFT, scrollbarView.position)
+
+        scrollbarPosition = PageScrollbarPosition.RIGHT
+        engineView.emitScroll(scrollY = 100f, zoom = 2f, isUserInteraction = true)
+        assertEquals(PageScrollbarPosition.RIGHT, scrollbarView.position)
+        feature.stop()
+    }
+
     private fun createFeature() =
         PageScrollbarFeature(
             store = store,
@@ -155,6 +171,7 @@ class PageScrollbarFeatureTest {
             scrollbarView = scrollbarView,
             isEnabled = { scrollbarEnabled },
             getTrackBounds = { 0 to 1000 },
+            getPosition = { scrollbarPosition },
             mainDispatcher = UnconfinedTestDispatcher(),
             clockMs = { currentTimeMs },
         )
