@@ -33,6 +33,7 @@ import mozilla.components.service.nimbus.messaging.Message
 import mozilla.components.service.nimbus.messaging.MessageData
 import mozilla.components.service.nimbus.messaging.StyleData
 import mozilla.components.ui.widgets.VerticalSwipeRefreshLayout
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Before
@@ -152,14 +153,20 @@ class BaseBrowserFragmentTest {
     fun `initializeEngineView should set EngineViewClippingBehavior when dynamic toolbar is enabled`() {
         every { settings.shouldUseFixedTopToolbar } returns false
         every { settings.isDynamicToolbarEnabled } returns true
-        val params: CoordinatorLayout.LayoutParams = mockk(relaxed = true)
-        every { params.behavior } returns mockk(relaxed = true)
+        val params =
+            CoordinatorLayout.LayoutParams(0, 0).apply {
+                topMargin = 20
+                bottomMargin = 30
+            }
         every { swipeRefreshLayout.layoutParams } returns params
 
         fragment.initializeEngineView(
             topToolbarHeight = 13,
             bottomToolbarHeight = 0,
         )
+
+        assertEquals(0, params.topMargin)
+        assertEquals(0, params.bottomMargin)
     }
 
     @Test

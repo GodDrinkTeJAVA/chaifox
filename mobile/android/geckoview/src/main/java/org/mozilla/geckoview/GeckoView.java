@@ -123,6 +123,7 @@ public class GeckoView extends FrameLayout implements GeckoDisplay.NewSurfacePro
 
     private int mClippingHeight;
     private int mDynamicToolbarMaxHeight;
+    private @Nullable WindowInsetsCompat mLastWindowInsets;
 
     public void acquire(final GeckoDisplay display) {
       mDisplay = display;
@@ -131,13 +132,13 @@ public class GeckoView extends FrameLayout implements GeckoDisplay.NewSurfacePro
         return;
       }
 
-      setVerticalClipping(mClippingHeight);
-
-      // Tell display there is already a surface.
-      onGlobalLayout();
+      syncWindowInsets();
       if (GeckoView.this.mSurfaceWrapper != null) {
         final SurfaceViewWrapper wrapper = GeckoView.this.mSurfaceWrapper;
 
+        GeckoView.this.maybeSetActive(true);
+        // Tell display there is already a surface.
+        onGlobalLayout();
         mDisplay.surfaceChanged(
             new GeckoDisplay.SurfaceInfo.Builder(wrapper.getSurface())
                 .surfaceControl(wrapper.getSurfaceControl())
@@ -145,8 +146,10 @@ public class GeckoView extends FrameLayout implements GeckoDisplay.NewSurfacePro
                 .size(wrapper.getWidth(), wrapper.getHeight())
                 .build());
         mDisplay.setDynamicToolbarMaxHeight(mDynamicToolbarMaxHeight);
-        GeckoView.this.maybeSetActive(true);
+      } else {
+        onGlobalLayout();
       }
+      setVerticalClipping(mClippingHeight);
     }
 
     public GeckoDisplay release() {
@@ -169,6 +172,12 @@ public class GeckoView extends FrameLayout implements GeckoDisplay.NewSurfacePro
         final int width,
         final int height) {
       if (mDisplay != null) {
+        final boolean becomingValid = !mValid;
+        if (becomingValid) {
+          syncWindowInsets();
+          GeckoView.this.maybeSetActive(true);
+          onGlobalLayout();
+        }
         mDisplay.surfaceChanged(
             new GeckoDisplay.SurfaceInfo.Builder(surface)
                 .surfaceControl(surfaceControl)
@@ -176,8 +185,8 @@ public class GeckoView extends FrameLayout implements GeckoDisplay.NewSurfacePro
                 .size(width, height)
                 .build());
         mDisplay.setDynamicToolbarMaxHeight(mDynamicToolbarMaxHeight);
-        if (!mValid) {
-          GeckoView.this.maybeSetActive(true);
+        if (becomingValid) {
+          setVerticalClipping(mClippingHeight);
         }
       }
       mValid = true;
@@ -203,13 +212,17 @@ public class GeckoView extends FrameLayout implements GeckoDisplay.NewSurfacePro
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
           final WindowInsets windowInsets =
               GeckoView.this.mSurfaceWrapper.getView().getRootWindowInsets();
-          final Insets insets =
-              windowInsets.getInsets(
-                  WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-          mDisplay.safeAreaInsetsChanged(insets.top, insets.right, insets.bottom, insets.left);
+          if (windowInsets != null) {
+            final Insets insets =
+                windowInsets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            mDisplay.safeAreaInsetsChanged(insets.top, insets.right, insets.bottom, insets.left);
+          }
         } else if (Build.VERSION.SDK_INT >= 28) {
+          final WindowInsets windowInsets =
+              GeckoView.this.mSurfaceWrapper.getView().getRootWindowInsets();
           final DisplayCutout cutout =
-              GeckoView.this.mSurfaceWrapper.getView().getRootWindowInsets().getDisplayCutout();
+              windowInsets != null ? windowInsets.getDisplayCutout() : null;
           if (cutout != null) {
             mDisplay.safeAreaInsetsChanged(
                 cutout.getSafeInsetTop(),
@@ -221,9 +234,25 @@ public class GeckoView extends FrameLayout implements GeckoDisplay.NewSurfacePro
       }
     }
 
+    public void clearWindowInsets() {
+      mLastWindowInsets = null;
+    }
+
+    private void syncWindowInsets() {
+      if (mDisplay == null) {
+        return;
+      }
+      final WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(GeckoView.this);
+      final WindowInsetsCompat insets = rootInsets != null ? rootInsets : mLastWindowInsets;
+      if (insets != null) {
+        mDisplay.windowInsetsChanged(insets);
+      }
+    }
+
     @Override // OnApplyWindowInsetsListener
     public WindowInsetsCompat onApplyWindowInsets(
         @NonNull final View view, @NonNull final WindowInsetsCompat insets) {
+      mLastWindowInsets = insets;
       if (mDisplay != null) {
         mDisplay.windowInsetsChanged(insets);
       }
@@ -780,6 +809,7 @@ public class GeckoView extends FrameLayout implements GeckoDisplay.NewSurfacePro
     super.onDetachedFromWindow();
 
     removeWindowInsetsListener(KEYBOARD_WINDOW_INSETS_LISTENER);
+    mDisplay.clearWindowInsets();
     if (mWindowInsetsListeners.isEmpty()) {
       detachWindowInsetsListener(getActivityFromContext(getContext()));
     }
