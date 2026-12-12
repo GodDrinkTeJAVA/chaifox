@@ -1297,6 +1297,7 @@ package org.mozilla.geckoview {
     method @Nullable @UiThread public GeckoSession.CompositorScrollDelegate getCompositorScrollDelegate();
     method @AnyThread @Nullable public ContentBlocking.Delegate getContentBlockingDelegate();
     method @Nullable @UiThread public GeckoSession.ContentDelegate getContentDelegate();
+    method @NonNull @UiThread public GeckoResult<GeckoSession.ContentMetrics> getContentMetrics();
     method @AnyThread @NonNull public static String getDefaultUserAgent();
     method @AnyThread @Nullable public ExperimentDelegate getExperimentDelegate();
     method @AnyThread @NonNull public SessionFinder getFinder();
@@ -1445,6 +1446,15 @@ package org.mozilla.geckoview {
   }
 
   @Retention(value=RetentionPolicy.SOURCE) public static interface GeckoSession.ContentDelegate.ContextElement.Type {
+  }
+
+  public static class GeckoSession.ContentMetrics {
+    ctor @AnyThread public ContentMetrics(int, int, float, float, float);
+    field public final float devicePixelRatio;
+    field public final int height;
+    field public final float scrollX;
+    field public final float scrollY;
+    field public final int width;
   }
 
   @Retention(value=RetentionPolicy.SOURCE) public static interface GeckoSession.FinderDisplayFlags {

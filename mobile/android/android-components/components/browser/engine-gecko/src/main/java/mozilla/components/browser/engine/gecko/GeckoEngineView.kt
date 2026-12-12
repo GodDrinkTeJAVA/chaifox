@@ -28,6 +28,8 @@ import mozilla.components.support.base.facts.Action
 import org.mozilla.geckoview.BasicSelectionActionDelegate
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.PanZoomController
+import org.mozilla.geckoview.ScreenLength
 
 /** Gecko-based EngineView implementation. */
 class GeckoEngineView
@@ -103,8 +105,11 @@ constructor(
     @VisibleForTesting internal var verticalScrollListener = GeckoVerticalScrollListener()
     override val verticalScrollPosition = verticalScrollListener.scrollYPosition
     override val verticalScrollDelta = verticalScrollListener.scrollYDeltas
+    override val verticalScrollState = verticalScrollListener.scrollState
 
     private var lastTouchPoint: PointF? = null
+    private var currentVerticalClipping: Int = 0
+    private var currentDynamicToolbarMaxHeight: Int = 0
 
     init {
         addView(geckoView)
@@ -227,11 +232,36 @@ constructor(
     override fun getLastTouchPoint(): PointF? = lastTouchPoint?.let { PointF(it.x, it.y) }
 
     override fun setVerticalClipping(clippingHeight: Int) {
+        currentVerticalClipping = clippingHeight
         geckoView.setVerticalClipping(clippingHeight)
     }
 
     override fun setDynamicToolbarMaxHeight(height: Int) {
+        currentDynamicToolbarMaxHeight = height
         geckoView.setDynamicToolbarMaxHeight(height)
+    }
+
+    override fun getVisibleViewportHeight(): Int =
+        (geckoView.height - currentDynamicToolbarMaxHeight - currentVerticalClipping).coerceIn(0, geckoView.height)
+
+    override fun requestDocumentHeight(onResult: (Int?) -> Unit) {
+        val session = currentSession?.geckoSession
+        if (session == null) {
+            onResult(null)
+            return
+        }
+        session.getContentMetrics().accept(
+            { metrics -> onResult(metrics?.height) },
+            { onResult(null) },
+        )
+    }
+
+    override fun scrollTo(scrollX: Float, scrollY: Float) {
+        currentSession?.geckoSession?.panZoomController?.scrollTo(
+            ScreenLength.fromPixels(scrollX.toDouble()),
+            ScreenLength.fromPixels(scrollY.toDouble()),
+            PanZoomController.SCROLL_BEHAVIOR_AUTO,
+        )
     }
 
     override fun setActivityContext(context: Context?) {

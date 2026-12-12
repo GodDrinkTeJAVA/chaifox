@@ -7371,6 +7371,65 @@ public class GeckoSession {
     rect.set(0, mClientTop - mTop, mWidth, mHeight);
   }
 
+  /** Scrollable content metrics for the top-level document in CSS pixels. */
+  public static class ContentMetrics {
+    /** The scrollable document width in CSS pixels. */
+    public final int width;
+
+    /** The scrollable document height in CSS pixels. */
+    public final int height;
+
+    /** The document's device pixel ratio. */
+    public final float devicePixelRatio;
+
+    /** The document's horizontal scroll origin in CSS pixels. */
+    public final float scrollX;
+
+    /** The document's vertical scroll origin in CSS pixels. */
+    public final float scrollY;
+
+    @AnyThread
+    public ContentMetrics(
+        final int width,
+        final int height,
+        final float devicePixelRatio,
+        final float scrollX,
+        final float scrollY) {
+      this.width = width;
+      this.height = height;
+      this.devicePixelRatio = devicePixelRatio;
+      this.scrollX = scrollX;
+      this.scrollY = scrollY;
+    }
+  }
+
+  /**
+   * Request scrollable content metrics for the current top-level document.
+   *
+   * @return A {@link GeckoResult} resolving to {@link ContentMetrics} for the current document.
+   */
+  @UiThread
+  public @NonNull GeckoResult<ContentMetrics> getContentMetrics() {
+    ThreadUtils.assertOnUiThread();
+    if (!isOpen() || mWindow == null) {
+      return GeckoResult.fromException(
+          new IllegalStateException("Session must be open to request content metrics"));
+    }
+
+    final GeckoResult<Window.ContentMetrics> metricsResult = new GeckoResult<>();
+    mWindow.requestContentMetrics(metricsResult, new Window.ContentMetrics());
+    return metricsResult.map(
+        metrics ->
+            metrics == null
+                ? null
+                : new ContentMetrics(
+                    metrics.width,
+                    metrics.height,
+                    metrics.devicePixelRatio,
+                    metrics.scrollX,
+                    metrics.scrollY));
+  }
+
   /**
    * GeckoSession applications implement this interface to handle requests for permissions from
    * content, such as geolocation and notifications. For each permission, usually two requests are

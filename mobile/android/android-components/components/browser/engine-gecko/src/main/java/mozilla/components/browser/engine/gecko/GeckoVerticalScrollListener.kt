@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.isActive
+import mozilla.components.concept.engine.VerticalScrollState
 import mozilla.components.support.ktx.kotlinx.coroutines.flow.windowed
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSession.CompositorScrollDelegate
@@ -40,12 +41,16 @@ internal class GeckoVerticalScrollListener(private val dispatcher: CoroutineDisp
 
     private val _scrollYPosition = MutableStateFlow(0f)
     private val _scrollYDeltas = MutableStateFlow(0f)
+    private val _scrollState = MutableStateFlow(VerticalScrollState())
 
     /** Running flow of the current scroll position in pixels. */
     val scrollYPosition: StateFlow<Float> = _scrollYPosition.asStateFlow()
 
     /** Running flow of scroll deltas in pixels. */
     val scrollYDeltas: StateFlow<Float> = _scrollYDeltas.asStateFlow()
+
+    /** Running flow of compositor scroll state in CSS pixels. */
+    val scrollState: StateFlow<VerticalScrollState> = _scrollState.asStateFlow()
 
     /** Start observing [geckoSession] for scroll related updates. */
     fun observe(geckoSession: GeckoSession) {
@@ -63,6 +68,7 @@ internal class GeckoVerticalScrollListener(private val dispatcher: CoroutineDisp
 
         _scrollYPosition.value = 0f
         _scrollYDeltas.value = 0f
+        _scrollState.value = VerticalScrollState()
     }
 
     private fun startCollectors() {
@@ -82,6 +88,18 @@ internal class GeckoVerticalScrollListener(private val dispatcher: CoroutineDisp
                 .shareIn(scope, SharingStarted.Eagerly)
 
         sharedPositionFlow.map { it.scrollY * it.zoom }.onEach { _scrollYPosition.value = it }.launchIn(scope)
+
+        sharedPositionFlow
+            .map {
+                VerticalScrollState(
+                    scrollX = it.scrollX,
+                    scrollY = it.scrollY,
+                    zoom = it.zoom,
+                    isUserInteraction = it.source == ScrollPositionUpdate.SOURCE_USER_INTERACTION,
+                )
+            }
+            .onEach { _scrollState.value = it }
+            .launchIn(scope)
 
         sharedPositionFlow
             .windowed(2, 1)

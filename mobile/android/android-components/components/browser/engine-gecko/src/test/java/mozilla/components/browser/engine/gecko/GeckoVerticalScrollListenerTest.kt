@@ -126,15 +126,63 @@ class GeckoVerticalScrollListenerTest {
             assertEquals(0f, scrollListener.scrollYPosition.value)
         }
 
+    @Test
+    fun `GIVEN compositor scroll updates WHEN observing THEN scrollState exposes CSS coordinates zoom and source and resets on release`() =
+        runTest(testScheduler) {
+            val scrollListener = GeckoVerticalScrollListener(testDispatcher)
+
+            scrollListener.observe(geckoSession)
+            advanceUntilIdle()
+            verify(geckoSession).compositorScrollDelegate = delegateCaptor.capture()
+            val delegate = delegateCaptor.value
+
+            delegate.onScrollChanged(
+                geckoSession,
+                buildScrollUpdate(
+                    scrollX = 12f,
+                    scrollY = 240f,
+                    zoom = 2.5f,
+                    source = GeckoSession.ScrollPositionUpdate.SOURCE_USER_INTERACTION,
+                ),
+            )
+            runCurrent()
+
+            assertEquals(12f, scrollListener.scrollState.value.scrollX)
+            assertEquals(240f, scrollListener.scrollState.value.scrollY)
+            assertEquals(2.5f, scrollListener.scrollState.value.zoom)
+            assertEquals(true, scrollListener.scrollState.value.isUserInteraction)
+
+            delegate.onScrollChanged(
+                geckoSession,
+                buildScrollUpdate(
+                    scrollX = 0f,
+                    scrollY = 300f,
+                    zoom = 2f,
+                    source = GeckoSession.ScrollPositionUpdate.SOURCE_OTHER,
+                ),
+            )
+            runCurrent()
+
+            assertEquals(300f, scrollListener.scrollState.value.scrollY)
+            assertEquals(false, scrollListener.scrollState.value.isUserInteraction)
+
+            scrollListener.release()
+            assertEquals(0f, scrollListener.scrollState.value.scrollY)
+            assertEquals(1f, scrollListener.scrollState.value.zoom)
+            assertEquals(false, scrollListener.scrollState.value.isUserInteraction)
+        }
+
     private fun buildScrollUpdate(
         scrollY: Float,
         zoom: Float = 1f,
+        scrollX: Float = 0f,
+        source: Int = GeckoSession.ScrollPositionUpdate.SOURCE_USER_INTERACTION,
     ) =
         mock<GeckoSession>()
             .ScrollPositionUpdate(
-                0f,
+                scrollX,
                 scrollY,
                 zoom,
-                GeckoSession.ScrollPositionUpdate.SOURCE_USER_INTERACTION,
+                source,
             )
 }

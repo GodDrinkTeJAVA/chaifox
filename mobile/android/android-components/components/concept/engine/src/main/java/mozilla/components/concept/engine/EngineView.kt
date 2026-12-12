@@ -13,6 +13,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import mozilla.components.concept.engine.selection.SelectionActionDelegate
 
 /** View component that renders web content. */
@@ -59,6 +60,19 @@ interface EngineView {
 
     /** Running flow of scroll deltas in pixels. */
     val verticalScrollDelta: Flow<Float>
+
+    /** Running flow of compositor scroll updates in CSS pixels. */
+    val verticalScrollState: Flow<VerticalScrollState>
+        get() = emptyFlow()
+
+    /** Visible height of the viewport in screen pixels, excluding clipped toolbar space. */
+    fun getVisibleViewportHeight(): Int = asView().height
+
+    /** Requests the scrollable height of the current top-level document in CSS pixels. */
+    fun requestDocumentHeight(onResult: (Int?) -> Unit) = onResult(null)
+
+    /** Scrolls the document immediately to the given CSS pixel coordinates. */
+    fun scrollTo(scrollX: Float, scrollY: Float) = Unit
 
     /** Check if [EngineView] can be scrolled vertically up. true if can and false otherwise. */
     fun canScrollVerticallyUp(): Boolean = true
@@ -166,6 +180,14 @@ interface EngineView {
         INPUT_RESULT_HANDLED_CONTENT(2),
     }
 }
+
+/** Snapshot of the current compositor scroll position in CSS pixels. */
+data class VerticalScrollState(
+    val scrollX: Float = 0f,
+    val scrollY: Float = 0f,
+    val zoom: Float = 1f,
+    val isUserInteraction: Boolean = false,
+)
 
 /** [LifecycleObserver] which dispatches lifecycle events to an [EngineView]. */
 class LifecycleObserver(val engineView: EngineView) : DefaultLifecycleObserver {
