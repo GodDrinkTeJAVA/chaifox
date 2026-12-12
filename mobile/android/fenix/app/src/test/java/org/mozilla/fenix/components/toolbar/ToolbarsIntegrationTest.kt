@@ -148,4 +148,33 @@ class ToolbarsIntegrationTest {
         verify { toolbar.disableScrolling() }
         verify { toolbar.expand() }
     }
+
+    @Test
+    fun `GIVEN keyboard was shown WHEN stopped THEN margins are cleared and toolbars reset`() {
+        every { settings.shouldUseMinimalBottomToolbarWhenEnteringText } returns true
+        every { fullScreenFeature.isFullScreen } returns false
+        every { webAppHideToolbarFeature.shouldToolbarsBeVisible } returns true
+        every { settings.shouldUseBottomToolbar } returns false
+        every { browserLayout.translationY } returns 1f
+        val listenerSlot = mutableListOf<ViewTreeObserver.OnGlobalLayoutListener>()
+        every { viewTreeObserver.addOnGlobalLayoutListener(capture(listenerSlot)) } returns Unit
+        every { browserLayout.rootWindowInsets } returns null
+        every { browserLayout.height } returns 1000
+        every { browserLayout.rootView } returns browserLayout
+
+        toolbarsIntegration.start()
+        layoutParams.topMargin = 0
+        layoutParams.bottomMargin = topToolbarHeight
+        toolbarsIntegration.onKeyboardShown(isKeyboardShown = true)
+        // Simulate keyboard having been tracked as visible before stop()
+        val field = ToolbarsIntegration::class.java.getDeclaredField("wasKeyboardShown")
+        field.isAccessible = true
+        field.setBoolean(toolbarsIntegration, true)
+
+        toolbarsIntegration.stop()
+
+        assertEquals(0, layoutParams.topMargin)
+        assertEquals(0, layoutParams.bottomMargin)
+        assertEquals(1, onToolbarsResetCount)
+    }
 }

@@ -44,10 +44,11 @@ class ToolbarsIntegration(
     private val onToolbarsReset: () -> Unit,
 ) : LifecycleAwareFeature {
     private var layoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
+    private var wasKeyboardShown = false
 
     override fun start() {
         if (settings.shouldUseMinimalBottomToolbarWhenEnteringText) {
-            var wasKeyboardShown = false
+            wasKeyboardShown = browserLayout.isKeyboardVisible()
 
             layoutListener = ViewTreeObserver.OnGlobalLayoutListener {
                 val isKeyboardShown = browserLayout.isKeyboardVisible()
@@ -63,6 +64,11 @@ class ToolbarsIntegration(
     override fun stop() {
         layoutListener?.let {
             browserLayout.viewTreeObserver.removeOnGlobalLayoutListener(it)
+            layoutListener = null
+        }
+        if (wasKeyboardShown) {
+            wasKeyboardShown = false
+            onKeyboardShown(isKeyboardShown = false)
         }
     }
 

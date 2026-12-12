@@ -120,12 +120,29 @@ public class GeckoSession {
   // Delay running compositor memory pressure by 10s to avoid interfering with tab switching.
   private static final int NOTIFY_MEMORY_PRESSURE_DELAY_MS = 10 * 1000;
 
+  // Delay flushing a keyboard height reset so a concurrent surface resize consumes it first.
+  private static final int FLUSH_KEYBOARD_HEIGHT_DELAY_MS = 100;
+
   private final Runnable mNotifyMemoryPressure =
       new Runnable() {
         @Override
         public void run() {
           if (mCompositorReady) {
             mCompositor.notifyMemoryPressure();
+          }
+        }
+      };
+
+  private final Runnable mFlushPendingKeyboardHeight =
+      new Runnable() {
+        @Override
+        public void run() {
+          if (mAttachedCompositor && mKeyboardHeight == 0 && mDynamicToolbarMaxHeight > 0) {
+            mCompositor.setDynamicToolbarMaxHeight(0);
+            mCompositor.setDynamicToolbarMaxHeight(mDynamicToolbarMaxHeight);
+            if (mCompositorReady && mFixedBottomOffset != 0) {
+              mCompositor.setFixedBottomOffset(mFixedBottomOffset);
+            }
           }
         }
       };
@@ -2933,6 +2950,7 @@ public class GeckoSession {
 
     if (!active) {
       flushSessionState();
+      ThreadUtils.removeUiThreadCallbacks(mFlushPendingKeyboardHeight);
       ThreadUtils.postToUiThreadDelayed(mNotifyMemoryPressure, NOTIFY_MEMORY_PRESSURE_DELAY_MS);
     } else {
       // Delete any pending memory pressure events since we're active again.
@@ -8081,6 +8099,10 @@ public class GeckoSession {
   /* package */ void onSurfaceChanged(final @NonNull SurfaceInfo surfaceInfo) {
     ThreadUtils.assertOnUiThread();
 
+    if (mHeight != surfaceInfo.mHeight) {
+      ThreadUtils.removeUiThreadCallbacks(mFlushPendingKeyboardHeight);
+    }
+
     mWidth = surfaceInfo.mWidth;
     mHeight = surfaceInfo.mHeight;
     mNewSurfaceProvider = surfaceInfo.mNewSurfaceProvider;
@@ -8183,12 +8205,17 @@ public class GeckoSession {
 
     mCompositor.sendToolbarAnimatorMessage(IS_COMPOSITOR_CONTROLLER_OPEN);
     mCompositor.setDynamicToolbarMaxHeight(mDynamicToolbarMaxHeight);
+    if (mKeyboardHeight != 0) {
+      mCompositor.onKeyboardHeightChanged(mKeyboardHeight);
+    }
   }
 
   /* package */ void onCompositorDetached() {
     if (DEBUG) {
       ThreadUtils.assertOnUiThread();
     }
+
+    ThreadUtils.removeUiThreadCallbacks(mFlushPendingKeyboardHeight);
 
     if (mController != null) {
       mController.onCompositorDetached();
@@ -8367,10 +8394,17 @@ public class GeckoSession {
       return;
     }
 
+    final int previousHeight = mKeyboardHeight;
     mKeyboardHeight = height;
 
     if (mAttachedCompositor) {
       mCompositor.onKeyboardHeightChanged(mKeyboardHeight);
+    }
+
+    ThreadUtils.removeUiThreadCallbacks(mFlushPendingKeyboardHeight);
+    if (previousHeight > 0 && height == 0) {
+      ThreadUtils.postToUiThreadDelayed(
+          mFlushPendingKeyboardHeight, FLUSH_KEYBOARD_HEIGHT_DELAY_MS);
     }
   }
 
