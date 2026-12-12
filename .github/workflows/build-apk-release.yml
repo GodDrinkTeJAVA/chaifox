@@ -71,16 +71,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Free disk space on runner
+      - name: Free disk space and configure swap
         run: |
+          set -euo pipefail
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
+
+          if [[ -d /mnt ]]; then
+            SWAP_FILE="/mnt/chaifox.swap"
+          else
+            SWAP_FILE="/chaifox.swap"
+          fi
+          sudo fallocate -l 8G "${SWAP_FILE}"
+          sudo chmod 600 "${SWAP_FILE}"
+          sudo mkswap "${SWAP_FILE}"
+          sudo swapon "${SWAP_FILE}"
+
+          free -h
           df -h
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 250
           filter: blob:none
 
       - name: Merge latest upstream Firefox Nightly
@@ -122,10 +135,16 @@ jobs:
 
           git remote remove upstream 2>/dev/null || true
           git remote add upstream "${UPSTREAM_REPO_URL}"
-          git fetch --filter=blob:none --no-tags upstream main
+          git fetch --filter=blob:none --no-tags --depth=250 upstream main
 
           UPSTREAM_SHA="$(git rev-parse FETCH_HEAD)"
           UPSTREAM_SHORT="${UPSTREAM_SHA:0:12}"
+
+          if ! git merge-base HEAD "${UPSTREAM_SHA}" >/dev/null 2>&1; then
+            echo "Common ancestor not in shallow history; deepening clone..."
+            git fetch --unshallow --filter=blob:none origin 2>/dev/null || true
+            git fetch --unshallow --filter=blob:none upstream main 2>/dev/null || git fetch --filter=blob:none --no-tags upstream main
+          fi
 
           if git merge-base --is-ancestor "${UPSTREAM_SHA}" HEAD; then
             echo "Already up to date with ${UPSTREAM_REPO_SLUG}@${UPSTREAM_SHORT}."
@@ -306,7 +325,7 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
       - name: Cache Mozilla Android toolchains
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.mozbuild/android-sdk-linux
@@ -320,7 +339,7 @@ jobs:
             mozbuild-android-${{ runner.os }}-
 
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -342,7 +361,24 @@ jobs:
           EOF
           cat mozconfig
 
-      - name: Build GeckoView artifacts and Chaifox APK
+      - name: Build GeckoView artifacts (./mach build)
+        run: |
+          set -euo pipefail
+
+          # Ensure configure and Gradle use the SDK/JDK bootstrapped into ~/.mozbuild
+          # rather than stale preinstalled runner environments.
+          unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT JAVA_HOME MOZ_AUTOMATION
+          export ANDROID_AVD_PATH="${RUNNER_TEMP}/no-avd"
+          export DISABLE_TELEMETRY=1
+          export MOZ_GRADLE_MAX_HEAP="4g"
+          export GRADLE_FLAGS="--no-daemon --max-workers=2 --console=plain"
+
+          ./mach --no-interactive build
+          pkill -f 'GradleDaemon|KotlinCompileDaemon' || true
+          free -h
+          df -h
+
+      - name: Assemble Chaifox APK (./mach gradle)
         env:
           BUILD_TYPE: ${{ steps.meta.outputs.build_type }}
           GRADLE_TASK: ${{ steps.meta.outputs.gradle_task }}
@@ -354,19 +390,18 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Ensure configure and Gradle use the SDK/JDK bootstrapped into ~/.mozbuild
-          # rather than stale preinstalled runner environments.
-          unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT JAVA_HOME MOZ_AUTOMATION
-          export ANDROID_AVD_PATH="${RUNNER_TEMP}/no-avd"
+          unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT JAVA_HOME MOZ_AUTOMATION MOZ_GRADLE_MAX_HEAP
           export DISABLE_TELEMETRY=1
-
-          ./mach --no-interactive build
 
           GRADLE_ARGS=(
             "${GRADLE_TASK}"
             "--no-daemon"
+            "--max-workers=2"
+            "--console=plain"
             "-PversionName=${APP_VERSION}"
-            "-Dorg.gradle.jvmargs=-Xmx6g -Xms2g -XX:MaxMetaspaceSize=2g -XX:+UseParallelGC -XX:ReservedCodeCacheSize=512m"
+            "-Dorg.gradle.parallel=false"
+            "-Dorg.gradle.jvmargs=-Xmx5g -Xms1g -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC -XX:ReservedCodeCacheSize=512m"
+            "-Dkotlin.daemon.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
           )
 
           if [[ -n "${ANDROID_KEYSTORE_BASE64}" && -n "${ANDROID_KEYSTORE_PASSWORD}" && -n "${ANDROID_KEY_ALIAS}" && -n "${ANDROID_KEY_PASSWORD}" ]]; then
@@ -374,6 +409,8 @@ jobs:
           fi
 
           ./mach --no-interactive gradle "${GRADLE_ARGS[@]}"
+          free -h
+          df -h
 
       - name: Verify, sign, and package APK
         id: package
@@ -447,7 +484,7 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
       - name: Upload APK workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: chaifox-${{ steps.meta.outputs.app_version }}-${{ steps.meta.outputs.abi }}-${{ steps.meta.outputs.build_type }}
           path: |
