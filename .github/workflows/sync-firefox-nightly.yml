@@ -235,4 +235,5 @@ jobs:
     uses: ./.github/workflows/build-apk-release.yml
     with:
       ref: ${{ needs.sync-upstream.outputs.merged_sha }}
+      merge_upstream: false
     secrets: inherit
