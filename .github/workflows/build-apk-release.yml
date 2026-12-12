@@ -403,13 +403,12 @@ jobs:
           unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT JAVA_HOME MOZ_AUTOMATION MOZ_GRADLE_MAX_HEAP
           export DISABLE_TELEMETRY=1
 
+          # GRADLE_FLAGS (--no-daemon --max-workers=2 --console=plain) saved during
+          # ./mach build is automatically prepended by ./mach gradle, so don't repeat them.
           GRADLE_ARGS=(
             "${GRADLE_TASK}"
-            "--no-daemon"
-            "--max-workers=2"
-            "--console=plain"
+            "--no-parallel"
             "-PversionName=${APP_VERSION}"
-            "-Dorg.gradle.parallel=false"
             "-Dorg.gradle.jvmargs=-Xmx5g -Xms1g -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC -XX:ReservedCodeCacheSize=512m"
             "-Dkotlin.daemon.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
           )
