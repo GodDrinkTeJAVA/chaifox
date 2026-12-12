@@ -420,7 +420,7 @@ class BrowserToolbarMiddlewareTest {
             val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore))
 
             assertEquals(
-                "mozilla.com/тест%20file?q=hello%20world",
+                "mozilla.com/тест file?q=hello world",
                 toolbarStore.state.displayState.pageOrigin.url?.toString(),
             )
             assertEquals(

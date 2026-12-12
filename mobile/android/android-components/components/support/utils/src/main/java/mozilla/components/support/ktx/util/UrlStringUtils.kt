@@ -148,13 +148,13 @@ object UrlStringUtils {
 
     /**
      * Generates a shorter version of the provided URL for display purposes by applying the lossless formatting of
-     * [toLosslessDisplayUrl] and then stripping it of https/http and/or WWW prefixes and/or trailing slash when
+     * [toLosslessEditableUrl] and then stripping it of https/http and/or WWW prefixes and/or trailing slash when
      * applicable.
      *
      * Any spans already set on [originalUrl] are preserved.
      */
     fun toDisplayUrl(originalUrl: CharSequence): CharSequence =
-        maybeStripTrailingSlash(maybeStripUrlProtocol(losslessFormat(originalUrl, decodeSpaces = false)))
+        maybeStripTrailingSlash(maybeStripUrlProtocol(losslessFormat(originalUrl, decodeSpaces = true)))
 
     private fun maybeStripUrlProtocol(url: CharSequence): CharSequence {
         if (url.startsWith(HTTPS)) {

@@ -416,7 +416,7 @@ class UrlStringUtilsTest {
     @Test
     fun toDisplayUrlAppliesLosslessFormattingAndKeepsSpans() {
         assertEquals(
-            "example.com/тест%20file",
+            "example.com/тест file",
             UrlStringUtils.toDisplayUrl("https://example.com/%D1%82%D0%B5%D1%81%D1%82%20file").toString(),
         )
 
