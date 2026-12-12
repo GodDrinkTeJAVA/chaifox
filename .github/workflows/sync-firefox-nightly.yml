@@ -115,6 +115,10 @@ jobs:
             exit 0
           fi
 
+          issues_enabled() {
+            [[ "$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.has_issues' 2>/dev/null || echo "false")" == "true" ]]
+          }
+
           ensure_conflict_label() {
             gh label create "${CONFLICT_LABEL}" \
               --repo "${GITHUB_REPOSITORY}" \
@@ -126,6 +130,10 @@ jobs:
           upsert_sync_issue() {
             local title="$1"
             local body="$2"
+            if ! issues_enabled; then
+              echo "::warning::GitHub Issues are disabled on ${GITHUB_REPOSITORY}; skipping issue creation: ${title}"
+              return 0
+            fi
             ensure_conflict_label
 
             local existing_number
@@ -136,16 +144,16 @@ jobs:
                 --label "${CONFLICT_LABEL}" \
                 --limit 1 \
                 --json number \
-                --jq '.[0].number // empty'
+                --jq '.[0].number // empty' 2>/dev/null || true
             )"
 
             if [[ -n "${existing_number}" ]]; then
               local existing_body
-              existing_body="$(gh issue view "${existing_number}" --repo "${GITHUB_REPOSITORY}" --json body --jq '.body')"
+              existing_body="$(gh issue view "${existing_number}" --repo "${GITHUB_REPOSITORY}" --json body --jq '.body' 2>/dev/null || true)"
               if grep -q "${UPSTREAM_SHA}" <<< "${existing_body}"; then
                 echo "Open conflict issue #${existing_number} already tracks ${UPSTREAM_SHORT}."
               else
-                gh issue edit "${existing_number}" --repo "${GITHUB_REPOSITORY}" --title "${title}" --body "${body}"
+                gh issue edit "${existing_number}" --repo "${GITHUB_REPOSITORY}" --title "${title}" --body "${body}" || true
                 echo "Updated conflict issue #${existing_number} for ${UPSTREAM_SHORT}."
               fi
             else
@@ -153,7 +161,7 @@ jobs:
                 --repo "${GITHUB_REPOSITORY}" \
                 --title "${title}" \
                 --label "${CONFLICT_LABEL}" \
-                --body "${body}"
+                --body "${body}" || true
             fi
           }
 
@@ -171,19 +179,21 @@ jobs:
               fi
 
               # Close any previously opened conflict issues now that sync succeeded.
-              OPEN_ISSUES="$(
-                gh issue list \
-                  --repo "${GITHUB_REPOSITORY}" \
-                  --state open \
-                  --label "${CONFLICT_LABEL}" \
-                  --json number \
-                  --jq '.[].number'
-              )"
-              for num in ${OPEN_ISSUES}; do
-                gh issue close "${num}" \
-                  --repo "${GITHUB_REPOSITORY}" \
-                  --comment "Resolved automatically by merging [${UPSTREAM_SHORT}](https://github.com/${UPSTREAM_REPO_SLUG}/commit/${UPSTREAM_SHA}) into \`${TARGET_BRANCH}\`."
-              done
+              if issues_enabled; then
+                OPEN_ISSUES="$(
+                  gh issue list \
+                    --repo "${GITHUB_REPOSITORY}" \
+                    --state open \
+                    --label "${CONFLICT_LABEL}" \
+                    --json number \
+                    --jq '.[].number' 2>/dev/null || true
+                )"
+                for num in ${OPEN_ISSUES}; do
+                  gh issue close "${num}" \
+                    --repo "${GITHUB_REPOSITORY}" \
+                    --comment "Resolved automatically by merging [${UPSTREAM_SHORT}](https://github.com/${UPSTREAM_REPO_SLUG}/commit/${UPSTREAM_SHA}) into \`${TARGET_BRANCH}\`." || true
+                done
+              fi
             else
               PUSH_ERR="$(cat "${PUSH_LOG}")"
               echo "::error::git push failed: ${PUSH_ERR}"
