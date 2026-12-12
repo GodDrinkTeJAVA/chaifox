@@ -649,6 +649,16 @@ class MacroAssembler : public MacroAssemblerSpecific {
   void pushReturnAddress() DEFINED_ON(mips64, arm, arm64, loong64, riscv64);
   void popReturnAddress() DEFINED_ON(mips64, arm, arm64, loong64, riscv64);
 
+  // Copy the return address at |src| to |dest|.
+  inline void copyReturnAddress(const Address& src, const Address& dest,
+                                Register scratch);
+
+  // Strip any pointer authentication code from the return address in the link
+  // register. No-op when PAC is disabled.
+  // This must be used before pushing a link register that may hold a return
+  // address that is already signed by an earlier push, so it isn't re-signed.
+  inline void stripReturnAddress();
+
   // Useful for dealing with two-valued returns.
   void moveRegPair(Register src0, Register src1, Register dst0, Register dst1,
                    MoveOp::Type type = MoveOp::GENERAL);
