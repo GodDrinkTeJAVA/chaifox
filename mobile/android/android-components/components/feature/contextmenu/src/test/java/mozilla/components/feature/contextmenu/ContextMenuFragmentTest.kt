@@ -4,7 +4,9 @@
 
 package mozilla.components.feature.contextmenu
 
+import android.graphics.PointF
 import android.view.LayoutInflater
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
@@ -350,5 +352,22 @@ class ContextMenuFragmentTest {
         val fragment = spy(ContextMenuFragment.create(tab, title, ids, labels, additionalNote))
 
         assertEquals("about:blank", fragment.title)
+    }
+
+    @Test
+    fun `Dialog preserves anchor point and clears dim behind`() {
+        val ids = listOf("A", "B")
+        val labels = listOf("Item A", "Item B")
+        val tab = createTab("https://www.mozilla.org")
+        val anchor = PointF(120f, 340f)
+
+        val fragment = spy(ContextMenuFragment.create(tab, "https://www.mozilla.org", ids, labels, null, anchor))
+        doReturn(testContext).`when`(fragment).requireContext()
+
+        val dialog = fragment.onCreateDialog(null)
+
+        assertEquals(anchor, fragment.anchorPoint)
+        val flags = dialog.window?.attributes?.flags ?: 0
+        assertEquals(0, flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND)
     }
 }

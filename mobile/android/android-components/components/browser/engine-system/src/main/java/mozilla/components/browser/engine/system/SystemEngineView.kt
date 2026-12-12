@@ -8,11 +8,13 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.Resources
 import android.graphics.Bitmap
+import android.graphics.PointF
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Handler
 import android.os.Message
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.View
 import android.webkit.CookieManager
@@ -79,6 +81,29 @@ constructor(
 
     override val verticalScrollPosition = flowOf(0f)
     override val verticalScrollDelta = flowOf(0f)
+
+    private var lastTouchPoint: PointF? = null
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> lastTouchPoint = PointF(ev.rawX, ev.rawY)
+            MotionEvent.ACTION_MOVE -> {
+                if (ev.pointerCount == 1) {
+                    lastTouchPoint = PointF(ev.rawX, ev.rawY)
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS) {
+            lastTouchPoint = PointF(event.rawX, event.rawY)
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun getLastTouchPoint(): PointF? = lastTouchPoint?.let { PointF(it.x, it.y) }
 
     /** Render the content of the given session. */
     override fun render(session: EngineSession) {

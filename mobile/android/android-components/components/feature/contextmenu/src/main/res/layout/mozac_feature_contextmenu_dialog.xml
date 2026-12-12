@@ -6,17 +6,18 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="wrap_content">
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerView"
         android:layout_width="0dp"
-        android:layout_height="0dp"
+        android:layout_height="wrap_content"
         android:scrollbars="vertical"
-        android:paddingBottom="16dp"
+        android:overScrollMode="ifContentScrolls"
+        android:paddingBottom="8dp"
         android:clipToPadding="false"
+        app:layout_constrainedHeight="true"
         app:layout_constraintBottom_toTopOf="@+id/additional_note"
-        app:layout_constraintHeight_default="wrap"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintVertical_bias="0.0"
         app:layout_constraintVertical_chainStyle="packed"
@@ -29,7 +30,7 @@
         style="@style/Mozac.Dialog.AdditionalNote"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="24dp"
+        android:padding="16dp"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"

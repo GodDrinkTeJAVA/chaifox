@@ -6,20 +6,30 @@ package mozilla.components.feature.contextmenu
 
 import android.annotation.SuppressLint
 import android.app.Dialog
+import android.content.Context
 import android.content.DialogInterface
+import android.graphics.Color
+import android.graphics.PointF
 import android.os.Bundle
 import android.text.Html
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
 import android.widget.TextView
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.widget.AppCompatTextView
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.CHAIN_PACKED
+import androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.text.HtmlCompat
 import androidx.fragment.app.DialogFragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.textview.MaterialTextView
 import mozilla.components.browser.state.state.SessionState
 
@@ -29,8 +39,10 @@ private const val KEY_SESSION_ID = "session_id"
 private const val KEY_IDS = "ids"
 private const val KEY_LABELS = "labels"
 private const val KEY_ADDITIONAL_NOTE = "additional_note"
+private const val KEY_ANCHOR_X = "anchor_x"
+private const val KEY_ANCHOR_Y = "anchor_y"
 
-/** [DialogFragment] implementation to display the actual context menu dialog. */
+/** [DialogFragment] implementation to display the context menu as a compact floating popup near the pressed point. */
 class ContextMenuFragment : DialogFragment() {
     internal var feature: ContextMenuFeature? = null
 
@@ -59,16 +71,133 @@ class ContextMenuFragment : DialogFragment() {
         requireArguments().getString(KEY_ADDITIONAL_NOTE)
     }
 
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        @SuppressLint("UseGetLayoutInflater") val inflater = LayoutInflater.from(requireContext())
-
-        val builder =
-            MaterialAlertDialogBuilder(requireContext())
-                .setCustomTitle(createDialogTitleView(inflater))
-                .setView(createDialogContentView(inflater))
-
-        return builder.create()
+    @VisibleForTesting
+    internal val anchorPoint: PointF? by lazy {
+        val args = requireArguments()
+        if (args.containsKey(KEY_ANCHOR_X) && args.containsKey(KEY_ANCHOR_Y)) {
+            PointF(args.getFloat(KEY_ANCHOR_X), args.getFloat(KEY_ANCHOR_Y))
+        } else {
+            null
+        }
     }
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val context = requireContext()
+        @SuppressLint("UseGetLayoutInflater") val inflater = LayoutInflater.from(context)
+
+        val dialog = Dialog(context)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setCanceledOnTouchOutside(true)
+
+        val titleView = createDialogTitleView(inflater)
+        val contentView = createDialogContentView(inflater)
+        val cardView = createPopupCardView(context, titleView, contentView)
+
+        val overlayContainer =
+            ContextMenuPopupContainer(context, anchorPoint).apply {
+                layoutParams =
+                    ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                setOnClickListener { dialog.cancel() }
+                addView(cardView)
+            }
+
+        dialog.setContentView(overlayContainer)
+        configureDialogWindow(dialog)
+        return dialog
+    }
+
+    override fun onStart() {
+        super.onStart()
+        dialog?.let(::configureDialogWindow)
+    }
+
+    private fun configureDialogWindow(dialog: Dialog) {
+        dialog.window?.apply {
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
+            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0f)
+            setWindowAnimations(0)
+            decorView.setPadding(0, 0, 0, 0)
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+    }
+
+    private fun createPopupCardView(
+        context: Context,
+        titleView: View,
+        contentView: View,
+    ): MaterialCardView {
+        if (contentView.id == View.NO_ID) {
+            contentView.id = View.generateViewId()
+        }
+
+        val innerLayout =
+            ConstraintLayout(context).apply {
+                layoutParams =
+                    ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
+                addView(
+                    titleView,
+                    ConstraintLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        topToTop = PARENT_ID
+                        startToStart = PARENT_ID
+                        endToEnd = PARENT_ID
+                        bottomToTop = contentView.id
+                        verticalChainStyle = CHAIN_PACKED
+                        verticalBias = 0f
+                    },
+                )
+                addView(
+                    contentView,
+                    ConstraintLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        constrainedHeight = true
+                        topToBottom = titleView.id
+                        bottomToBottom = PARENT_ID
+                        startToStart = PARENT_ID
+                        endToEnd = PARENT_ID
+                    },
+                )
+            }
+
+        return MaterialCardView(context).apply {
+            radius = context.resources.getDimension(R.dimen.mozac_feature_contextmenu_popup_corner_radius)
+            cardElevation = context.resources.getDimension(R.dimen.mozac_feature_contextmenu_popup_elevation)
+            useCompatPadding = false
+            preventCornerOverlap = false
+            isClickable = true
+            setCardBackgroundColor(resolveSurfaceColor(context))
+            resolveStrokeColor(context)?.let { color ->
+                strokeWidth =
+                    context.resources.getDimensionPixelSize(R.dimen.mozac_feature_contextmenu_popup_stroke_width)
+                strokeColor = color
+            }
+            addView(innerLayout)
+        }
+    }
+
+    private fun resolveSurfaceColor(context: Context): Int =
+        MaterialColors.getColorOrNull(
+            context,
+            com.google.android.material.R.attr.colorSurfaceContainerHigh,
+        ) ?: MaterialColors.getColorOrNull(
+            context,
+            android.R.attr.colorBackgroundFloating,
+        ) ?: MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorSurface,
+            Color.WHITE,
+        )
+
+    private fun resolveStrokeColor(context: Context): Int? =
+        MaterialColors.getColorOrNull(
+            context,
+            com.google.android.material.R.attr.colorOutlineVariant,
+        )
 
     @SuppressLint("InflateParams")
     internal fun createDialogTitleView(inflater: LayoutInflater): View {
@@ -125,6 +254,7 @@ class ContextMenuFragment : DialogFragment() {
             ids: List<String>,
             labels: List<String>,
             additionalNote: String?,
+            anchor: PointF? = null,
         ): ContextMenuFragment {
             val arguments = Bundle()
             arguments.putString(KEY_TITLE, title)
@@ -132,6 +262,10 @@ class ContextMenuFragment : DialogFragment() {
             arguments.putStringArrayList(KEY_LABELS, ArrayList(labels))
             arguments.putString(KEY_SESSION_ID, tab.id)
             arguments.putString(KEY_ADDITIONAL_NOTE, additionalNote)
+            if (anchor != null) {
+                arguments.putFloat(KEY_ANCHOR_X, anchor.x)
+                arguments.putFloat(KEY_ANCHOR_Y, anchor.y)
+            }
 
             val fragment = ContextMenuFragment()
             fragment.arguments = arguments

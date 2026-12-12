@@ -2417,6 +2417,30 @@ class ContextMenuCandidateTest {
             assertEquals("https://mozilla.org", result.getLink())
         }
     }
+
+    @Test
+    fun `GIVEN percent-encoded URI WHEN getDisplayTitle is called THEN it decodes UTF-8 characters and spaces`() {
+        HitResult.UNKNOWN("https://namu.wiki/w/%EC%A4%91%EB%B6%80%20%ED%91%9C%EC%A4%80%EC%8B%9C").also { result ->
+            assertEquals("https://namu.wiki/w/중부 표준시", result.getDisplayTitle())
+            assertEquals("https://namu.wiki/w/%EC%A4%91%EB%B6%80%20%ED%91%9C%EC%A4%80%EC%8B%9C", result.getLink())
+        }
+
+        HitResult.IMAGE_SRC(
+            src = "https://namu.wiki/image.png",
+            uri = "https://namu.wiki/w/%ED%95%9C%EA%B5%AD%EC%96%B4",
+            title = "링크 제목",
+        ).also { result ->
+            assertEquals("https://namu.wiki/w/한국어\n\n링크 제목", result.getDisplayTitle())
+        }
+
+        HitResult.IMAGE("https://example.com/%EC%9D%B4%EB%AF%B8%EC%A7%80.png").also { result ->
+            assertEquals("https://example.com/이미지.png", result.getDisplayTitle())
+        }
+
+        HitResult.UNKNOWN("https://example.com/invalid%ZZ").also { result ->
+            assertEquals("https://example.com/invalid%ZZ", result.getDisplayTitle())
+        }
+    }
 }
 
 private fun ClipboardManager.isPrimaryClipSensitive(): Boolean =

@@ -26,6 +26,7 @@ import mozilla.components.support.ktx.android.content.createChooserExcludingCurr
 import mozilla.components.support.ktx.android.content.share
 import mozilla.components.support.ktx.kotlin.stripMailToProtocol
 import mozilla.components.support.ktx.kotlin.takeOrReplace
+import mozilla.components.support.ktx.util.UrlStringUtils
 import mozilla.components.ui.widgets.DefaultSnackbarDelegate
 import mozilla.components.ui.widgets.SnackbarDelegate
 
@@ -806,11 +807,12 @@ internal fun HitResult.getLink(): String =
         else -> "about:blank"
     }
 
-/** Returns a formatted url that includes the title, if available. */
+/** Returns a formatted, decoded url that includes the title, if available. */
 internal fun HitResult.getDisplayTitle(): String =
     when {
-        this is HitResult.IMAGE_SRC && !title.isNullOrBlank() -> "$uri\n\n$title"
-        else -> getLink()
+        this is HitResult.IMAGE_SRC && !title.isNullOrBlank() ->
+            "${UrlStringUtils.toLosslessEditableUrl(uri)}\n\n$title"
+        else -> UrlStringUtils.toLosslessEditableUrl(getLink())
     }
 
 /**

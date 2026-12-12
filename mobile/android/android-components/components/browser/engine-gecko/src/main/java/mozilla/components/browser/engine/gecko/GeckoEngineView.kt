@@ -8,7 +8,9 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.PointF
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.widget.FrameLayout
 import androidx.annotation.VisibleForTesting
 import androidx.core.view.OnApplyWindowInsetsListener as AndroidxOnApplyWindowInsetsListener
@@ -101,6 +103,8 @@ constructor(
     @VisibleForTesting internal var verticalScrollListener = GeckoVerticalScrollListener()
     override val verticalScrollPosition = verticalScrollListener.scrollYPosition
     override val verticalScrollDelta = verticalScrollListener.scrollYDeltas
+
+    private var lastTouchPoint: PointF? = null
 
     init {
         addView(geckoView)
@@ -200,6 +204,27 @@ constructor(
         true // waiting for this issue https://bugzilla.mozilla.org/show_bug.cgi?id=1507569
 
     override fun getInputResultDetail() = geckoView.inputResultDetail
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> lastTouchPoint = PointF(ev.rawX, ev.rawY)
+            MotionEvent.ACTION_MOVE -> {
+                if (ev.pointerCount == 1) {
+                    lastTouchPoint = PointF(ev.rawX, ev.rawY)
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS) {
+            lastTouchPoint = PointF(event.rawX, event.rawY)
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun getLastTouchPoint(): PointF? = lastTouchPoint?.let { PointF(it.x, it.y) }
 
     override fun setVerticalClipping(clippingHeight: Int) {
         geckoView.setVerticalClipping(clippingHeight)

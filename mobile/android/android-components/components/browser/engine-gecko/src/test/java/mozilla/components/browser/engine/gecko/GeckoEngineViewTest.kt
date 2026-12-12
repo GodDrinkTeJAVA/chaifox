@@ -8,7 +8,9 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.PointF
 import android.os.Looper.getMainLooper
+import android.view.MotionEvent
 import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlin.test.assertIs
@@ -366,6 +368,22 @@ class GeckoEngineViewTest {
         val geckoview = engineView.geckoView
 
         assertSame(geckoview.inputResultDetail, engineView.getInputResultDetail())
+    }
+
+    @Test
+    fun `GIVEN touch events dispatched to GeckoEngineView WHEN getLastTouchPoint is called THEN returns last coordinates`() {
+        val engineView = GeckoEngineView(context)
+        assertNull(engineView.getLastTouchPoint())
+
+        val downEvent = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 120f, 240f, 0)
+        engineView.dispatchTouchEvent(downEvent)
+        assertEquals(PointF(120f, 240f), engineView.getLastTouchPoint())
+        downEvent.recycle()
+
+        val moveEvent = MotionEvent.obtain(0L, 10L, MotionEvent.ACTION_MOVE, 130f, 250f, 0)
+        engineView.dispatchTouchEvent(moveEvent)
+        assertEquals(PointF(130f, 250f), engineView.getLastTouchPoint())
+        moveEvent.recycle()
     }
 
     private fun mockSelection(text: String): GeckoSession.SelectionActionDelegate.Selection {

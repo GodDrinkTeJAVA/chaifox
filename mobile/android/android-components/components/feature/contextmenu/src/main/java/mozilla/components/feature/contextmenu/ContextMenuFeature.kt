@@ -115,7 +115,14 @@ class ContextMenuFeature(
         engineView.asView().performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
 
         val fragment =
-            ContextMenuFragment.create(tab, hitResult.getDisplayTitle(), ids, labels, additionalNote(hitResult))
+            ContextMenuFragment.create(
+                tab = tab,
+                title = hitResult.getDisplayTitle(),
+                ids = ids,
+                labels = labels,
+                additionalNote = additionalNote(hitResult),
+                anchor = engineView.getLastTouchPoint(),
+            )
         fragment.feature = this
         emitDisplayFact(labels.joinToString())
         fragment.show(fragmentManager, FRAGMENT_TAG)

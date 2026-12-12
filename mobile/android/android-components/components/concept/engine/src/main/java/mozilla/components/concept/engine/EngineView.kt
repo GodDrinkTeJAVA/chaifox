@@ -6,6 +6,7 @@ package mozilla.components.concept.engine
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.PointF
 import android.view.View
 import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -72,6 +73,12 @@ interface EngineView {
 
     /** @return [InputResultDetail] indicating how user's last [android.view.MotionEvent] was handled. */
     fun getInputResultDetail(): InputResultDetail = InputResultDetail.newInstance()
+
+    /**
+     * Returns the screen coordinates (in pixels) of the last touch or pointer press on this [EngineView], or `null` if
+     * none has been recorded.
+     */
+    fun getLastTouchPoint(): PointF? = null
 
     /**
      * Request a screenshot of the visible portion of the web page currently being rendered.
