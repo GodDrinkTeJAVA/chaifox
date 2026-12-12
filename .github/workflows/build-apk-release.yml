@@ -1,0 +1,320 @@
+name: Build Android APK Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Fenix Gradle build type"
+        required: false
+        default: "nightly"
+        type: choice
+        options:
+          - nightly
+          - debug
+          - release
+      abi:
+        description: "Target Android ABI"
+        required: false
+        default: "arm64-v8a"
+        type: choice
+        options:
+          - arm64-v8a
+          - armeabi-v7a
+          - x86_64
+      ref:
+        description: "Git ref or commit SHA to build (defaults to current ref)"
+        required: false
+        default: ""
+        type: string
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref or commit SHA to build"
+        required: false
+        default: ""
+        type: string
+      build_type:
+        description: "Fenix Gradle build type"
+        required: false
+        default: "nightly"
+        type: string
+      abi:
+        description: "Target Android ABI"
+        required: false
+        default: "arm64-v8a"
+        type: string
+
+concurrency:
+  group: build-apk-release-${{ inputs.ref || github.ref }}-${{ inputs.build_type || 'nightly' }}-${{ inputs.abi || 'arm64-v8a' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    if: github.repository != 'mozilla-firefox/firefox'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Resolve build metadata
+        id: meta
+        env:
+          BUILD_TYPE_INPUT: ${{ inputs.build_type || 'nightly' }}
+          ABI_INPUT: ${{ inputs.abi || 'arm64-v8a' }}
+        run: |
+          set -euo pipefail
+
+          case "${ABI_INPUT}" in
+            arm64-v8a)
+              TARGET_TRIPLE="aarch64-linux-android"
+              ;;
+            armeabi-v7a)
+              TARGET_TRIPLE="arm-linux-androideabi"
+              ;;
+            x86_64)
+              TARGET_TRIPLE="x86_64-linux-android"
+              ;;
+            *)
+              echo "::error::Unsupported ABI: ${ABI_INPUT}"
+              exit 1
+              ;;
+          esac
+
+          case "${BUILD_TYPE_INPUT}" in
+            nightly)
+              GRADLE_TASK="fenix:assembleNightly"
+              ;;
+            debug)
+              GRADLE_TASK="fenix:assembleDebug"
+              ;;
+            release)
+              GRADLE_TASK="fenix:assembleRelease"
+              ;;
+            *)
+              echo "::error::Unsupported build_type: ${BUILD_TYPE_INPUT}"
+              exit 1
+              ;;
+          esac
+
+          APP_VERSION="$(tr -d '[:space:]' < mobile/android/version.txt)"
+          COMMIT_SHA="$(git rev-parse HEAD)"
+          SHORT_SHA="${COMMIT_SHA:0:12}"
+          RELEASE_TAG="v${APP_VERSION}-${SHORT_SHA}"
+
+          {
+            echo "abi=${ABI_INPUT}"
+            echo "target_triple=${TARGET_TRIPLE}"
+            echo "build_type=${BUILD_TYPE_INPUT}"
+            echo "gradle_task=${GRADLE_TASK}"
+            echo "app_version=${APP_VERSION}"
+            echo "commit_sha=${COMMIT_SHA}"
+            echo "short_sha=${SHORT_SHA}"
+            echo "release_tag=${RELEASE_TAG}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Cache Mozilla Android toolchains
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.mozbuild/android-sdk-linux
+            ~/.mozbuild/jdk
+            ~/.mozbuild/bundletool.jar
+            ~/.mozbuild/node
+            ~/.mozbuild/nimbus-fml
+            ~/.mozbuild/embedded-uniffi-bindgen
+          key: mozbuild-android-${{ runner.os }}-${{ hashFiles('python/mozboot/mozboot/android.py', 'python/mozboot/mozboot/android-packages.txt', 'build/moz.configure/android-sdk.configure', 'build/moz.configure/java.configure') }}
+          restore-keys: |
+            mozbuild-android-${{ runner.os }}-
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-fenix-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'mobile/android/fenix/app/build.gradle') }}
+          restore-keys: |
+            gradle-fenix-${{ runner.os }}-
+
+      - name: Write mozconfig
+        env:
+          TARGET_TRIPLE: ${{ steps.meta.outputs.target_triple }}
+        run: |
+          cat <<EOF > mozconfig
+          ac_add_options --enable-project=mobile/android
+          ac_add_options --enable-artifact-builds
+          ac_add_options --enable-android-subproject=fenix
+          ac_add_options --target=${TARGET_TRIPLE}
+          mk_add_options MOZ_OBJDIR=./objdir-android
+          EOF
+          cat mozconfig
+
+      - name: Build GeckoView artifacts and Chaifox APK
+        env:
+          BUILD_TYPE: ${{ steps.meta.outputs.build_type }}
+          GRADLE_TASK: ${{ steps.meta.outputs.gradle_task }}
+          APP_VERSION: ${{ steps.meta.outputs.app_version }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          # Ensure configure and Gradle use the SDK/JDK bootstrapped into ~/.mozbuild
+          # rather than stale preinstalled runner environments.
+          unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT JAVA_HOME MOZ_AUTOMATION
+          export ANDROID_AVD_PATH="${RUNNER_TEMP}/no-avd"
+          export DISABLE_TELEMETRY=1
+
+          ./mach --no-interactive build
+
+          GRADLE_ARGS=(
+            "${GRADLE_TASK}"
+            "--no-daemon"
+            "-PversionName=${APP_VERSION}"
+            "-Dorg.gradle.jvmargs=-Xmx6g -Xms2g -XX:MaxMetaspaceSize=2g -XX:+UseParallelGC -XX:ReservedCodeCacheSize=512m"
+          )
+
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" && -n "${ANDROID_KEYSTORE_PASSWORD}" && -n "${ANDROID_KEY_ALIAS}" && -n "${ANDROID_KEY_PASSWORD}" ]]; then
+            GRADLE_ARGS+=("-PdisableDebugSigning")
+          fi
+
+          ./mach --no-interactive gradle "${GRADLE_ARGS[@]}"
+
+      - name: Verify, sign, and package APK
+        id: package
+        env:
+          ABI: ${{ steps.meta.outputs.abi }}
+          BUILD_TYPE: ${{ steps.meta.outputs.build_type }}
+          APP_VERSION: ${{ steps.meta.outputs.app_version }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          APK_DIR="objdir-android/gradle/build/mobile/android/fenix/app/outputs/apk/${BUILD_TYPE}"
+          RAW_APK="$(find "${APK_DIR}" -maxdepth 1 -type f -name "fenix-${ABI}-${BUILD_TYPE}*.apk" | head -n 1)"
+          if [[ -z "${RAW_APK}" || ! -f "${RAW_APK}" ]]; then
+            echo "::error::Could not find built APK for ${ABI} (${BUILD_TYPE}) in ${APK_DIR}"
+            ls -la "${APK_DIR}" || true
+            exit 1
+          fi
+
+          if ! unzip -l "${RAW_APK}" | grep -q "lib/${ABI}/libxul.so"; then
+            echo "::error::Built APK ${RAW_APK} does not contain lib/${ABI}/libxul.so"
+            exit 1
+          fi
+
+          OUT_DIR="${RUNNER_TEMP}/release-assets"
+          mkdir -p "${OUT_DIR}"
+          OUT_APK="${OUT_DIR}/chaifox-${APP_VERSION}-${ABI}-${BUILD_TYPE}.apk"
+          OUT_SHA="${OUT_APK}.sha256"
+
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" && -n "${ANDROID_KEYSTORE_PASSWORD}" && -n "${ANDROID_KEY_ALIAS}" && -n "${ANDROID_KEY_PASSWORD}" ]]; then
+            BUILD_TOOLS_DIR="$(find "${HOME}/.mozbuild/android-sdk-linux/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+            JDK_DIR="$(find "${HOME}/.mozbuild/jdk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+            if [[ -n "${JDK_DIR}" ]]; then
+              export JAVA_HOME="${JDK_DIR}"
+              export PATH="${JDK_DIR}/bin:${PATH}"
+            fi
+            KEYSTORE_FILE="${RUNNER_TEMP}/release.keystore"
+            ALIGNED_APK="${RUNNER_TEMP}/aligned.apk"
+            trap 'rm -f "${KEYSTORE_FILE}" "${ALIGNED_APK}"' EXIT
+
+            printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_FILE}"
+            "${BUILD_TOOLS_DIR}/zipalign" -p -f 4 "${RAW_APK}" "${ALIGNED_APK}"
+            "${BUILD_TOOLS_DIR}/apksigner" sign \
+              --ks "${KEYSTORE_FILE}" \
+              --ks-pass "env:ANDROID_KEYSTORE_PASSWORD" \
+              --ks-key-alias "${ANDROID_KEY_ALIAS}" \
+              --key-pass "env:ANDROID_KEY_PASSWORD" \
+              --out "${OUT_APK}" \
+              "${ALIGNED_APK}"
+            "${BUILD_TOOLS_DIR}/apksigner" verify "${OUT_APK}"
+            SIGNING_MODE="release keystore"
+          else
+            cp "${RAW_APK}" "${OUT_APK}"
+            SIGNING_MODE="debug keystore"
+          fi
+
+          (
+            cd "${OUT_DIR}"
+            sha256sum "$(basename "${OUT_APK}")" > "$(basename "${OUT_SHA}")"
+          )
+
+          ls -lh "${OUT_APK}" "${OUT_SHA}"
+          {
+            echo "apk_path=${OUT_APK}"
+            echo "sha_path=${OUT_SHA}"
+            echo "apk_name=$(basename "${OUT_APK}")"
+            echo "signing_mode=${SIGNING_MODE}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chaifox-${{ steps.meta.outputs.app_version }}-${{ steps.meta.outputs.abi }}-${{ steps.meta.outputs.build_type }}
+          path: |
+            ${{ steps.package.outputs.apk_path }}
+            ${{ steps.package.outputs.sha_path }}
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+          APP_VERSION: ${{ steps.meta.outputs.app_version }}
+          COMMIT_SHA: ${{ steps.meta.outputs.commit_sha }}
+          SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
+          ABI: ${{ steps.meta.outputs.abi }}
+          BUILD_TYPE: ${{ steps.meta.outputs.build_type }}
+          APK_PATH: ${{ steps.package.outputs.apk_path }}
+          SHA_PATH: ${{ steps.package.outputs.sha_path }}
+          APK_NAME: ${{ steps.package.outputs.apk_name }}
+          SIGNING_MODE: ${{ steps.package.outputs.signing_mode }}
+        run: |
+          set -euo pipefail
+
+          COMMIT_SUBJECT="$(git log -1 --pretty=%s "${COMMIT_SHA}")"
+
+          if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" "${APK_PATH}" "${SHA_PATH}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --clobber
+          else
+            NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+            cat <<EOF > "${NOTES_FILE}"
+          ## Chaifox ${APP_VERSION} (${SHORT_SHA})
+
+          - **Commit:** \`${COMMIT_SHA}\` — ${COMMIT_SUBJECT}
+          - **Build type:** \`${BUILD_TYPE}\`
+          - **ABI:** \`${ABI}\`
+          - **Signing:** ${SIGNING_MODE}
+          - **APK:** \`${APK_NAME}\`
+          EOF
+
+            gh release create "${RELEASE_TAG}" "${APK_PATH}" "${SHA_PATH}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --target "${COMMIT_SHA}" \
+              --title "Chaifox ${APP_VERSION} (${SHORT_SHA})" \
+              --notes-file "${NOTES_FILE}"
+          fi

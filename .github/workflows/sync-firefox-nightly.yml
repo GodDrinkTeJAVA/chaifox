@@ -76,10 +76,16 @@ jobs:
     needs: check-upstream
     if: needs.check-upstream.outputs.needs_sync == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
+      merged_sha: ${{ steps.merge.outputs.merged_sha }}
+      used_github_token: ${{ steps.merge.outputs.used_github_token }}
     steps:
       - name: Merge upstream Firefox Nightly into default branch
+        id: merge
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          HAS_SYNC_TOKEN: ${{ secrets.SYNC_TOKEN != '' }}
           TARGET_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
           UPSTREAM_REF: ${{ needs.check-upstream.outputs.upstream_ref }}
           UPSTREAM_SHA: ${{ needs.check-upstream.outputs.upstream_sha }}
@@ -155,6 +161,14 @@ jobs:
             PUSH_LOG="${RUNNER_TEMP}/push.log"
             if git push origin "${TARGET_BRANCH}" 2>"${PUSH_LOG}"; then
               echo "Merged and pushed ${UPSTREAM_SHORT} into ${TARGET_BRANCH}."
+              MERGED_SHA="$(git rev-parse HEAD)"
+              echo "merged=true" >> "${GITHUB_OUTPUT}"
+              echo "merged_sha=${MERGED_SHA}" >> "${GITHUB_OUTPUT}"
+              if [[ "${HAS_SYNC_TOKEN}" == "true" ]]; then
+                echo "used_github_token=false" >> "${GITHUB_OUTPUT}"
+              else
+                echo "used_github_token=true" >> "${GITHUB_OUTPUT}"
+              fi
 
               # Close any previously opened conflict issues now that sync succeeded.
               OPEN_ISSUES="$(
@@ -214,3 +228,11 @@ jobs:
             echo "::error::Merge conflicts detected when merging ${UPSTREAM_SHORT}."
             exit 1
           fi
+
+  build-apk-release:
+    needs: sync-upstream
+    if: needs.sync-upstream.outputs.merged == 'true' && needs.sync-upstream.outputs.used_github_token == 'true'
+    uses: ./.github/workflows/build-apk-release.yml
+    with:
+      ref: ${{ needs.sync-upstream.outputs.merged_sha }}
+    secrets: inherit
