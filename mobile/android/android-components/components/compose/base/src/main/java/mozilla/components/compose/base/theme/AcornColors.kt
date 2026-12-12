@@ -2,8 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-@file:Suppress("MagicNumber")
-
 package mozilla.components.compose.base.theme
 
 import androidx.compose.material3.ColorScheme
@@ -226,14 +224,6 @@ val lightColorPalette =
         sheetOutline = NovaColors.Gray5,
     )
 
-val privateColorPalette =
-    darkColorPalette.copy(
-        surfaceDimVariant = Color(0xFF11042B),
-        surfaceContainerSelected = NovaColors.VioletDesaturated60,
-        selectedText = NovaColors.Gray45A81,
-        sheetOutline = NovaColors.VioletDesaturated90,
-    )
-
 val oledColorPalette =
     darkColorPalette.copy(
         informationContainer = NovaColors.Blue80,
@@ -248,6 +238,8 @@ val oledColorPalette =
         selectedText = NovaColors.Gray60,
         sheetOutline = NovaColors.Gray65,
     )
+
+val privateColorPalette = oledColorPalette
 
 /** Returns a dark Material color scheme mapped from Acorn. */
 fun acornDarkColorScheme(): ColorScheme =
@@ -332,45 +324,7 @@ fun acornLightColorScheme(): ColorScheme =
     )
 
 /** Returns a private Material color scheme mapped from Acorn. */
-fun acornPrivateColorScheme(): ColorScheme =
-    darkColorScheme(
-        primary = NovaColors.Violet20,
-        onPrimary = NovaColors.Gray80,
-        primaryContainer = NovaColors.Violet60,
-        onPrimaryContainer = NovaColors.VioletDesaturated0,
-        inversePrimary = NovaColors.Violet70,
-        secondary = NovaColors.Gray20,
-        onSecondary = NovaColors.Gray80,
-        secondaryContainer = NovaColors.Violet70,
-        onSecondaryContainer = NovaColors.VioletDesaturated0,
-        tertiary = NovaColors.Violet30,
-        onTertiary = NovaColors.Gray80,
-        tertiaryContainer = NovaColors.VioletDesaturated90,
-        onTertiaryContainer = NovaColors.VioletDesaturated0,
-        background = NovaColors.VioletDesaturated90,
-        onBackground = NovaColors.VioletDesaturated0,
-        surface = NovaColors.VioletDesaturated90,
-        onSurface = NovaColors.VioletDesaturated0,
-        surfaceVariant = NovaColors.VioletDesaturated80,
-        onSurfaceVariant = NovaColors.VioletDesaturated0A70,
-        surfaceTint = NovaColors.VioletDesaturated60,
-        inverseSurface = NovaColors.Gray30,
-        inverseOnSurface = NovaColors.Gray80,
-        error = NovaColors.Red30,
-        onError = NovaColors.Gray80,
-        errorContainer = NovaColors.Red70,
-        onErrorContainer = NovaColors.VioletDesaturated0,
-        outline = NovaColors.Gray45,
-        outlineVariant = Color(0xFF332752),
-        scrim = NovaColors.BlackA50,
-        surfaceBright = NovaColors.VioletDesaturated80,
-        surfaceDim = Color(0xFF0D0321),
-        surfaceContainer = NovaColors.VioletDesaturated90,
-        surfaceContainerHigh = Color(0xFF20163A),
-        surfaceContainerHighest = NovaColors.VioletDesaturated80,
-        surfaceContainerLow = Color(0xFF11042B),
-        surfaceContainerLowest = Color(0xFF0D0321),
-    )
+fun acornPrivateColorScheme(): ColorScheme = acornOledColorScheme()
 
 /** Returns an OLED dark Material color scheme mapped from Acorn. */
 fun acornOledColorScheme(): ColorScheme =

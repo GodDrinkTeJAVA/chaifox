@@ -165,24 +165,9 @@ val darkAcornGradientScheme =
         privacyMask = privacyMask,
     )
 
-val privateAcornGradientScheme =
-    AcornGradientScheme(
-        cfr = cfr,
-        accent = darkAccent,
-        accentSubtle =
-            AcornGradient(
-                type = AcornGradientType.Linear(angleInDegrees = ACCENT_GRADIENT_ANGLE),
-                colorStops =
-                    listOf(
-                        ColorStop(0.4f, NovaColors.VioletDesaturated80),
-                        ColorStop(1f, NovaColors.VioletDesaturated80),
-                    ),
-            ),
-        tabOutline = tabOutline,
-        privacyMask = privacyMask,
-    )
-
 val oledAcornGradientScheme = darkAcornGradientScheme
+
+val privateAcornGradientScheme = oledAcornGradientScheme
 
 internal val localAcornGradients = staticCompositionLocalOf {
     lightAcornGradientScheme

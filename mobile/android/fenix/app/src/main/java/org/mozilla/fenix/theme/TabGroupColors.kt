@@ -64,8 +64,6 @@ data class TabGroupColorPalette(
                 grey = TabGroupColors(primary = NovaColors.Gray40, onPrimary = NovaColors.Gray90),
             )
 
-        val privatePalette = darkPalette
-
         val oledPalette =
             TabGroupColorPalette(
                 yellow = TabGroupColors(primary = NovaColors.Yellow70, onPrimary = NovaColors.Gray20),
@@ -78,6 +76,8 @@ data class TabGroupColorPalette(
                 green = TabGroupColors(primary = NovaColors.Green70, onPrimary = NovaColors.Gray20),
                 grey = TabGroupColors(primary = NovaColors.Gray60, onPrimary = NovaColors.Gray20),
             )
+
+        val privatePalette = oledPalette
     }
 }
 

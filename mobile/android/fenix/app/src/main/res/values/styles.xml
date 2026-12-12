@@ -256,7 +256,7 @@
     </style>
 
     <style name="MaterialAlertDialog.App.Private" parent="MaterialAlertDialog.Material3">
-        <item name="backgroundTint">?attr/layer2</item>
+        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
     </style>
 
     <style name="PrivateDialogButtonStyle" parent="Widget.Material3.Button.TextButton.Dialog">
@@ -473,8 +473,8 @@
 
         <!-- Shared widget colors -->
         <item name="mozac_primary_text_color">@color/fx_mobile_private_on_surface</item>
-        <item name="mozac_widget_favicon_background_color">@color/photonInk50</item>
-        <item name="mozac_widget_favicon_border_color">@color/photonInk50</item>
+        <item name="mozac_widget_favicon_background_color">@color/fx_mobile_private_layer_color_2</item>
+        <item name="mozac_widget_favicon_border_color">@color/fx_mobile_private_outline_variant</item>
 
         <!-- Drawables -->
         <item name="fenixLogo">@drawable/ic_logo_wordmark_private</item>

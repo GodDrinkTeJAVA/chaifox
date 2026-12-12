@@ -34,8 +34,10 @@ class AcornThemeTest {
     }
 
     @Test
-    fun `WHEN the theme is Private THEN the private tokens are provided`() {
-        assertThemeProvides(Theme.Private, privateColorPalette, acornPrivateColorScheme(), privateAcornGradientScheme)
+    fun `WHEN the theme is Private THEN the OLED tokens are provided`() {
+        assertEquals(oledColorPalette, privateColorPalette)
+        assertEquals(oledAcornGradientScheme, privateAcornGradientScheme)
+        assertThemeProvides(Theme.Private, oledColorPalette, acornOledColorScheme(), oledAcornGradientScheme)
     }
 
     private fun assertThemeProvides(
