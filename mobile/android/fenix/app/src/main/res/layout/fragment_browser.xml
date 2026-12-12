@@ -44,6 +44,12 @@
                 android:visibility="gone"
                 android:importantForAccessibility="no" />
 
+            <org.mozilla.fenix.browser.scrollbar.PageScrollbarView
+                android:id="@+id/pageScrollbar"
+                android:layout_width="@dimen/page_scrollbar_touch_width"
+                android:layout_height="match_parent"
+                android:layout_gravity="end" />
+
             <ViewStub
                 android:id="@+id/findInPageViewStub"
                 android:layout_width="match_parent"

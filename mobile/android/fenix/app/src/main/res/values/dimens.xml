@@ -129,4 +129,7 @@
     <dimen name="browser_menu_max_width">640dp</dimen>
     <dimen name="browser_menu_padding">56dp</dimen>
 
+    <!-- Page Scrollbar -->
+    <dimen name="page_scrollbar_touch_width">36dp</dimen>
+
 </resources>

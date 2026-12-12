@@ -2377,6 +2377,12 @@ class Settings(
             default = true,
         )
 
+    var isPageScrollbarEnabled by
+        booleanPreference(
+            appContext.getPreferenceKey(R.string.pref_key_page_scrollbar),
+            default = true,
+        )
+
     var useNewDynamicToolbarBehaviour by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_use_scroll_data_for_dynamic_toolbar),

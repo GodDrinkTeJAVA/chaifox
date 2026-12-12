@@ -51,6 +51,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar.LENGTH_LONG
 import java.lang.ref.WeakReference
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -187,6 +188,7 @@ import org.mozilla.fenix.browser.readermode.DefaultReaderModeController
 import org.mozilla.fenix.browser.readermode.ReaderModeController
 import org.mozilla.fenix.browser.reloadcover.TabReloadCoverFeature
 import org.mozilla.fenix.browser.reloadcover.TabReloadCoverGating
+import org.mozilla.fenix.browser.scrollbar.PageScrollbarFeature
 import org.mozilla.fenix.browser.store.BrowserScreenMiddleware
 import org.mozilla.fenix.browser.store.BrowserScreenState
 import org.mozilla.fenix.browser.store.BrowserScreenStore
@@ -322,6 +324,7 @@ abstract class BaseBrowserFragment :
     protected val readerViewFeature = ViewBoundFeatureWrapper<ReaderViewFeature>()
     protected val thumbnailsFeature = ViewBoundFeatureWrapper<BrowserThumbnails>()
     private val scrollAwareThumbnailFeature = ViewBoundFeatureWrapper<ScrollAwareThumbnailFeature>()
+    private val pageScrollbarFeature = ViewBoundFeatureWrapper<PageScrollbarFeature>()
     private val tabReloadCoverFeature = ViewBoundFeatureWrapper<TabReloadCoverFeature>()
 
     @VisibleForTesting internal val messagingFeatureMicrosurvey = ViewBoundFeatureWrapper<MessagingFeature>()
@@ -1295,6 +1298,26 @@ abstract class BaseBrowserFragment :
                 view = view,
             )
         }
+
+        pageScrollbarFeature.set(
+            feature =
+                PageScrollbarFeature(
+                    store = requireComponents.core.store,
+                    engineView = binding.engineView,
+                    scrollbarView = binding.pageScrollbar,
+                    isEnabled = { context.components.settings.isPageScrollbarEnabled },
+                    getTrackBounds = {
+                        val swipeRefresh = binding.swipeRefresh
+                        val visibleTop = (swipeRefresh.top + swipeRefresh.translationY).roundToInt().coerceAtLeast(0)
+                        val visibleHeight = binding.engineView.getVisibleViewportHeight()
+                        val visibleBottom = (visibleTop + visibleHeight).coerceAtMost(binding.browserLayout.height)
+                        visibleTop to visibleBottom
+                    },
+                    customTabSessionId = customTabSessionId,
+                ),
+            owner = this,
+            view = view,
+        )
 
         lastTabFeature.set(
             feature =
