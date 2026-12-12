@@ -1,0 +1,216 @@
+name: Sync Firefox Nightly
+
+on:
+  schedule:
+    # Poll upstream Firefox Nightly (main) every 3 hours.
+    # The check job takes only a few seconds and skips cloning when already up to date.
+    - cron: "0 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "Upstream branch in mozilla-firefox/firefox to merge"
+        required: false
+        default: "main"
+        type: string
+  repository_dispatch:
+    types: [sync-firefox-nightly]
+
+concurrency:
+  group: sync-firefox-nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+env:
+  UPSTREAM_REPO_URL: https://github.com/mozilla-firefox/firefox.git
+  UPSTREAM_REPO_SLUG: mozilla-firefox/firefox
+  CONFLICT_LABEL: upstream-sync-conflict
+
+jobs:
+  check-upstream:
+    if: github.repository != 'mozilla-firefox/firefox'
+    runs-on: ubuntu-latest
+    outputs:
+      upstream_ref: ${{ steps.resolve.outputs.upstream_ref }}
+      upstream_sha: ${{ steps.resolve.outputs.upstream_sha }}
+      needs_sync: ${{ steps.resolve.outputs.needs_sync }}
+    steps:
+      - name: Check if upstream Firefox Nightly has new commits
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          TARGET_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+          INPUT_REF: ${{ inputs.upstream_ref || github.event.client_payload.upstream_ref || 'main' }}
+        run: |
+          set -euo pipefail
+
+          UPSTREAM_REF="${INPUT_REF#refs/heads/}"
+          UPSTREAM_SHA="$(git ls-remote "${UPSTREAM_REPO_URL}" "refs/heads/${UPSTREAM_REF}" | awk '{print $1}')"
+          if [[ -z "${UPSTREAM_SHA}" ]]; then
+            echo "::error::Could not resolve refs/heads/${UPSTREAM_REF} in ${UPSTREAM_REPO_URL}"
+            exit 1
+          fi
+
+          echo "upstream_ref=${UPSTREAM_REF}" >> "${GITHUB_OUTPUT}"
+          echo "upstream_sha=${UPSTREAM_SHA}" >> "${GITHUB_OUTPUT}"
+
+          # Fast check without cloning: if TARGET_BRANCH already contains UPSTREAM_SHA,
+          # compare/<upstream>...<target> returns HTTP 200 with status "ahead" or "identical".
+          COMPARE_STATUS="$(
+            gh api "repos/${GITHUB_REPOSITORY}/compare/${UPSTREAM_SHA}...${TARGET_BRANCH}" \
+              --jq '.status' 2>/dev/null || echo "missing"
+          )"
+          echo "Compare status for ${UPSTREAM_SHA:0:12}...${TARGET_BRANCH}: ${COMPARE_STATUS}"
+
+          if [[ "${COMPARE_STATUS}" == "ahead" || "${COMPARE_STATUS}" == "identical" ]]; then
+            echo "Already up to date with ${UPSTREAM_REPO_SLUG}@${UPSTREAM_SHA:0:12}."
+            echo "needs_sync=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          echo "needs_sync=true" >> "${GITHUB_OUTPUT}"
+
+  sync-upstream:
+    needs: check-upstream
+    if: needs.check-upstream.outputs.needs_sync == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge upstream Firefox Nightly into default branch
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          TARGET_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+          UPSTREAM_REF: ${{ needs.check-upstream.outputs.upstream_ref }}
+          UPSTREAM_SHA: ${{ needs.check-upstream.outputs.upstream_sha }}
+        run: |
+          set -euo pipefail
+
+          UPSTREAM_SHORT="${UPSTREAM_SHA:0:12}"
+          REPO_DIR="${RUNNER_TEMP}/chaifox-sync"
+          rm -rf "${REPO_DIR}"
+
+          git clone \
+            --filter=blob:none \
+            --branch "${TARGET_BRANCH}" \
+            --single-branch \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "${REPO_DIR}"
+
+          cd "${REPO_DIR}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream "${UPSTREAM_REPO_URL}"
+          git fetch --filter=blob:none --no-tags upstream "${UPSTREAM_REF}"
+
+          if git merge-base --is-ancestor "${UPSTREAM_SHA}" HEAD; then
+            echo "HEAD already contains ${UPSTREAM_SHORT}; nothing to merge."
+            exit 0
+          fi
+
+          ensure_conflict_label() {
+            gh label create "${CONFLICT_LABEL}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --color "D93F0B" \
+              --description "Automatic upstream Firefox Nightly sync requires manual conflict resolution" \
+              --force >/dev/null 2>&1 || true
+          }
+
+          upsert_sync_issue() {
+            local title="$1"
+            local body="$2"
+            ensure_conflict_label
+
+            local existing_number
+            existing_number="$(
+              gh issue list \
+                --repo "${GITHUB_REPOSITORY}" \
+                --state open \
+                --label "${CONFLICT_LABEL}" \
+                --limit 1 \
+                --json number \
+                --jq '.[0].number // empty'
+            )"
+
+            if [[ -n "${existing_number}" ]]; then
+              local existing_body
+              existing_body="$(gh issue view "${existing_number}" --repo "${GITHUB_REPOSITORY}" --json body --jq '.body')"
+              if grep -q "${UPSTREAM_SHA}" <<< "${existing_body}"; then
+                echo "Open conflict issue #${existing_number} already tracks ${UPSTREAM_SHORT}."
+              else
+                gh issue edit "${existing_number}" --repo "${GITHUB_REPOSITORY}" --title "${title}" --body "${body}"
+                echo "Updated conflict issue #${existing_number} for ${UPSTREAM_SHORT}."
+              fi
+            else
+              gh issue create \
+                --repo "${GITHUB_REPOSITORY}" \
+                --title "${title}" \
+                --label "${CONFLICT_LABEL}" \
+                --body "${body}"
+            fi
+          }
+
+          if git merge --no-edit -m "Merge upstream Firefox Nightly (${UPSTREAM_SHORT})" "${UPSTREAM_SHA}"; then
+            PUSH_LOG="${RUNNER_TEMP}/push.log"
+            if git push origin "${TARGET_BRANCH}" 2>"${PUSH_LOG}"; then
+              echo "Merged and pushed ${UPSTREAM_SHORT} into ${TARGET_BRANCH}."
+
+              # Close any previously opened conflict issues now that sync succeeded.
+              OPEN_ISSUES="$(
+                gh issue list \
+                  --repo "${GITHUB_REPOSITORY}" \
+                  --state open \
+                  --label "${CONFLICT_LABEL}" \
+                  --json number \
+                  --jq '.[].number'
+              )"
+              for num in ${OPEN_ISSUES}; do
+                gh issue close "${num}" \
+                  --repo "${GITHUB_REPOSITORY}" \
+                  --comment "Resolved automatically by merging [${UPSTREAM_SHORT}](https://github.com/${UPSTREAM_REPO_SLUG}/commit/${UPSTREAM_SHA}) into \`${TARGET_BRANCH}\`."
+              done
+            else
+              PUSH_ERR="$(cat "${PUSH_LOG}")"
+              echo "::error::git push failed: ${PUSH_ERR}"
+              ISSUE_BODY="$(cat <<EOF
+          Automatic merge of upstream Firefox Nightly commit [\`${UPSTREAM_SHORT}\`](https://github.com/${UPSTREAM_REPO_SLUG}/commit/${UPSTREAM_SHA}) succeeded cleanly, but pushing to \`${TARGET_BRANCH}\` failed.
+
+          \`\`\`text
+          ${PUSH_ERR}
+          \`\`\`
+
+          If upstream modified files under \`.github/workflows/\`, GitHub's default \`GITHUB_TOKEN\` cannot push workflow updates. Add a Personal Access Token with \`repo\` and \`workflow\` scopes as a repository secret named \`SYNC_TOKEN\`, or merge manually locally.
+          EOF
+          )"
+              upsert_sync_issue "Upstream Firefox Nightly push failed (${UPSTREAM_SHORT})" "${ISSUE_BODY}"
+              exit 1
+            fi
+          else
+            CONFLICTS="$(git diff --name-only --diff-filter=U | sed 's/^/- `/' | sed 's/$/`/')"
+            git merge --abort || true
+
+            ISSUE_BODY="$(cat <<EOF
+          Automatic merge of upstream Firefox Nightly commit [\`${UPSTREAM_SHORT}\`](https://github.com/${UPSTREAM_REPO_SLUG}/commit/${UPSTREAM_SHA}) (\`${UPSTREAM_REF}\`) into \`${TARGET_BRANCH}\` encountered merge conflicts.
+
+          ### Conflicted files
+          ${CONFLICTS:-"(none reported)"}
+
+          ### How to resolve locally
+          \`\`\`bash
+          git remote add upstream ${UPSTREAM_REPO_URL} 2>/dev/null || true
+          git fetch upstream ${UPSTREAM_REF}
+          git checkout ${TARGET_BRANCH}
+          git merge ${UPSTREAM_SHA}
+          # Resolve conflicts, then:
+          git commit
+          git push origin ${TARGET_BRANCH}
+          \`\`\`
+
+          Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          EOF
+          )"
+            upsert_sync_issue "Upstream Firefox Nightly sync conflict (${UPSTREAM_SHORT})" "${ISSUE_BODY}"
+            echo "::error::Merge conflicts detected when merging ${UPSTREAM_SHORT}."
+            exit 1
+          fi
