@@ -334,8 +334,9 @@ jobs:
             echo "release_tag=${RELEASE_TAG}"
           } >> "${GITHUB_OUTPUT}"
 
-      - name: Cache Mozilla Android toolchains
-        uses: actions/cache@v6
+      - name: Restore Mozilla Android toolchains cache
+        id: cache-mozbuild
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.mozbuild/android-sdk-linux
@@ -348,8 +349,9 @@ jobs:
           restore-keys: |
             mozbuild-android-${{ runner.os }}-
 
-      - name: Cache Gradle dependencies
-        uses: actions/cache@v6
+      - name: Restore Gradle dependencies cache
+        id: cache-gradle
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.gradle/caches
@@ -372,6 +374,7 @@ jobs:
           cat mozconfig
 
       - name: Build GeckoView artifacts (./mach build)
+        id: build-geckoview
         run: |
           set -euo pipefail
 
@@ -381,14 +384,63 @@ jobs:
           export ANDROID_AVD_PATH="${RUNNER_TEMP}/no-avd"
           export DISABLE_TELEMETRY=1
           export MOZ_GRADLE_MAX_HEAP="4g"
-          export GRADLE_FLAGS="--no-daemon --max-workers=2 --console=plain --no-configuration-cache"
+          export GRADLE_FLAGS="--no-daemon --max-workers=2 --console=plain --no-configuration-cache --stacktrace -Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000"
 
-          ./mach --no-interactive build
-          pkill -f 'GradleDaemon|KotlinCompileDaemon' || true
+          TRANSIENT_PATTERN='could not resolve|Could not GET|Could not HEAD|Could not download|Plugin \[id: .* was not found|Read timed out|Connect timed out|Connection reset|Connection refused|UnknownHostException|SocketTimeoutException|RemoteDisconnected|ChunkedEncodingError|Failed to download|Received status code (429|5[0-9][0-9])|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout'
+          BUILD_LOG="${RUNNER_TEMP}/mach-build.log"
+          MAX_ATTEMPTS=3
+
+          record_mozbuild_ready() {
+            if [[ -f objdir-android/config.status.json ]]; then
+              echo "mozbuild_ready=true" >> "${GITHUB_OUTPUT}"
+            fi
+          }
+          trap record_mozbuild_ready EXIT
+
+          for attempt in $(seq 1 "${MAX_ATTEMPTS}"); do
+            if [[ "${attempt}" -gt 1 && -f objdir-android/config.status.json ]]; then
+              ./mach --no-interactive gradle --refresh-dependencies help || true
+            fi
+
+            set +e
+            ./mach --no-interactive build 2>&1 | tee "${BUILD_LOG}"
+            BUILD_STATUS="${PIPESTATUS[0]}"
+            set -e
+
+            pkill -f 'GradleDaemon|KotlinCompileDaemon' || true
+            if [[ "${BUILD_STATUS}" -eq 0 ]]; then
+              break
+            fi
+
+            if [[ "${attempt}" -lt "${MAX_ATTEMPTS}" ]] && grep -Eiq "${TRANSIENT_PATTERN}" "${BUILD_LOG}"; then
+              BACKOFF=$((attempt * 15))
+              echo "::warning::./mach build failed with a transient network/repository error (attempt ${attempt}/${MAX_ATTEMPTS}); retrying in ${BACKOFF}s..."
+              sleep "${BACKOFF}"
+              continue
+            fi
+
+            exit "${BUILD_STATUS}"
+          done
+
           free -h
           df -h
 
+      - name: Save Mozilla Android toolchains cache
+        if: always() && !cancelled() && steps.cache-mozbuild.outputs.cache-hit != 'true' && steps.build-geckoview.outputs.mozbuild_ready == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.mozbuild/android-sdk-linux
+            ~/.mozbuild/jdk
+            ~/.mozbuild/bundletool.jar
+            ~/.mozbuild/node
+            ~/.mozbuild/nimbus-fml
+            ~/.mozbuild/embedded-uniffi-bindgen
+          key: ${{ steps.cache-mozbuild.outputs.cache-primary-key }}
+
       - name: Assemble Chaifox APK (./mach gradle)
+        id: assemble-apk
         env:
           BUILD_TYPE: ${{ steps.meta.outputs.build_type }}
           GRADLE_TASK: ${{ steps.meta.outputs.gradle_task }}
@@ -403,8 +455,8 @@ jobs:
           unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT JAVA_HOME MOZ_AUTOMATION MOZ_GRADLE_MAX_HEAP
           export DISABLE_TELEMETRY=1
 
-          # GRADLE_FLAGS (--no-daemon --max-workers=2 --console=plain --no-configuration-cache)
-          # saved during ./mach build is automatically prepended by ./mach gradle, so don't repeat them.
+          # GRADLE_FLAGS saved during ./mach build is automatically prepended by
+          # ./mach gradle, so do not repeat those flags here.
           GRADLE_ARGS=(
             "${GRADLE_TASK}"
             "--no-parallel"
@@ -423,9 +475,48 @@ jobs:
             GRADLE_ARGS+=("-PdisableDebugSigning")
           fi
 
-          ./mach --no-interactive gradle "${GRADLE_ARGS[@]}"
+          TRANSIENT_PATTERN='could not resolve|Could not GET|Could not HEAD|Could not download|Plugin \[id: .* was not found|Read timed out|Connect timed out|Connection reset|Connection refused|UnknownHostException|SocketTimeoutException|RemoteDisconnected|ChunkedEncodingError|Failed to download|Received status code (429|5[0-9][0-9])|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout'
+          GRADLE_LOG="${RUNNER_TEMP}/mach-gradle.log"
+          MAX_ATTEMPTS=3
+
+          for attempt in $(seq 1 "${MAX_ATTEMPTS}"); do
+            ATTEMPT_ARGS=("${GRADLE_ARGS[@]}")
+            if [[ "${attempt}" -gt 1 ]]; then
+              ATTEMPT_ARGS+=("--refresh-dependencies")
+            fi
+
+            set +e
+            ./mach --no-interactive gradle "${ATTEMPT_ARGS[@]}" 2>&1 | tee "${GRADLE_LOG}"
+            GRADLE_STATUS="${PIPESTATUS[0]}"
+            set -e
+
+            pkill -f 'GradleDaemon|KotlinCompileDaemon' || true
+            if [[ "${GRADLE_STATUS}" -eq 0 ]]; then
+              break
+            fi
+
+            if [[ "${attempt}" -lt "${MAX_ATTEMPTS}" ]] && grep -Eiq "${TRANSIENT_PATTERN}" "${GRADLE_LOG}"; then
+              BACKOFF=$((attempt * 15))
+              echo "::warning::./mach gradle failed with a transient network/repository error (attempt ${attempt}/${MAX_ATTEMPTS}); retrying in ${BACKOFF}s..."
+              sleep "${BACKOFF}"
+              continue
+            fi
+
+            exit "${GRADLE_STATUS}"
+          done
+
           free -h
           df -h
+
+      - name: Save Gradle dependencies cache
+        if: always() && !cancelled() && steps.cache-gradle.outputs.cache-hit != 'true' && steps.build-geckoview.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.cache-gradle.outputs.cache-primary-key }}
 
       - name: Verify, sign, and package APK
         id: package
