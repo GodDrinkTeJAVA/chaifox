@@ -241,9 +241,9 @@ add_task(async function test_failed_generation_blocks_composer() {
 
   let { placeholder } = panel;
   await placeholder.updateComplete;
-  clickPlaceholderButton(placeholder, "widget-placeholder-edit-button");
+  clickPlaceholderButton(placeholder, "widget-placeholder-dismiss-button");
   await waitForComposerFocus(panel);
-  ok(!panel.composer.submitDisabled, "Submit enabled after Try again");
+  ok(!panel.composer.submitDisabled, "Submit enabled after Cancel");
   SidebarController.hide();
 });
 
@@ -365,7 +365,7 @@ add_task(async function test_failed_generation() {
   let submitted = await submitPrompt(panel);
   let placeholder = await failGeneration(panel, submitted);
   is(
-    placeholder.dataset.l10nId,
+    placeholder.errorMessage.dataset.l10nId,
     "widget-generation-error-service",
     "Service error"
   );
@@ -374,10 +374,65 @@ add_task(async function test_failed_generation() {
     "Placeholder focused"
   );
 
-  clickPlaceholderButton(placeholder, "widget-placeholder-edit-button");
+  clickPlaceholderButton(placeholder, "widget-placeholder-dismiss-button");
   await waitForComposerFocus(panel);
   is(panel.composer.value, PROMPT, "Prompt restored");
   ok(!placeholder.isConnected, "Placeholder removed");
+  SidebarController.hide();
+});
+
+add_task(async function test_try_again_resubmits() {
+  let panel = await openWidgetsSidebar();
+  await typePrompt(panel);
+  let submitted = await submitPrompt(panel);
+  let placeholder = await failGeneration(panel, submitted);
+  let calls = createSpy.callCount;
+
+  clickPlaceholderButton(placeholder, "widget-placeholder-retry-button");
+  let { respond } = await mockEngine.captureRequest({
+    purpose: PURPOSES.WIDGET_GENERATION,
+  });
+  is(createSpy.callCount, calls + 1, "Resubmitted");
+  Assert.deepEqual(
+    createSpy.lastCall.args[0],
+    { prompt: PROMPT, widgetId: null },
+    "Same request"
+  );
+  await panel.updateComplete;
+  is(placeholder.error, null, "Generating again");
+
+  await finishCreation({ respond, run: createSpy.lastCall.returnValue });
+  SidebarController.hide();
+});
+
+add_task(async function test_composer_error() {
+  let panel = await openWidgetsSidebar();
+  await typePrompt(panel);
+  let { reject, run } = await submitPrompt(panel);
+  let ariaNotify = sinon.stub(
+    panel.documentGlobal.customElements.get("widget-composer").prototype,
+    "ariaNotify"
+  );
+  reject(Object.assign(new Error("413 status code"), { status: 413 }));
+  await Assert.rejects(run, error => error.code == "prompt_too_long", "Failed");
+  await waitForComposerFocus(panel);
+  await panel.ownerDocument.l10n.translateElements([
+    panel.composer.errorMessage,
+  ]);
+  await TestUtils.waitForTick();
+  ok(ariaNotify.notCalled, "Focused composer not announced");
+  ariaNotify.restore();
+  ok(!panel.placeholder, "No placeholder");
+  let { composer } = panel;
+  is(composer.value, PROMPT, "Prompt restored");
+  is(composer.error, "prompt_too_long", "Error on the composer");
+
+  EventUtils.synthesizeKey("a", { accelKey: true }, panel.documentGlobal);
+  EventUtils.synthesizeKey("KEY_Backspace", {}, panel.documentGlobal);
+  await panel.updateComplete;
+  ok(!panel.widgets.failed, "Error dismissed");
+  is(panel.composer, composer, "Composer kept");
+  ok(!composer.errorMessage, "No error message");
   SidebarController.hide();
 });
 
@@ -398,9 +453,68 @@ add_task(async function test_failed_install() {
   let { placeholder } = panel;
   is(placeholder.error, CREATION_ERRORS.INSTALL, "Install error");
   await placeholder.updateComplete;
-  clickPlaceholderButton(placeholder, "widget-placeholder-edit-button");
+  clickPlaceholderButton(placeholder, "widget-placeholder-dismiss-button");
   await waitForComposerFocus(panel);
   await SpecialPowers.popPrefEnv();
+  SidebarController.hide();
+});
+
+add_task(async function test_composer_error_announced_outside_sidebar() {
+  let panel = await openWidgetsSidebar();
+  await typePrompt(panel);
+  let { reject, run } = await submitPrompt(panel);
+  gBrowser.selectedBrowser.focus();
+  let ariaNotify = sinon.stub(
+    panel.documentGlobal.customElements.get("widget-composer").prototype,
+    "ariaNotify"
+  );
+  reject(Object.assign(new Error("413 status code"), { status: 413 }));
+  await Assert.rejects(run, error => error.code == "prompt_too_long", "Failed");
+  await TestUtils.waitForCondition(() => ariaNotify.called, "Announced");
+  is(
+    ariaNotify.lastCall.args[0],
+    panel.composer.errorMessage.text,
+    "Error announced"
+  );
+  ariaNotify.restore();
+
+  panel.composer.focus();
+  EventUtils.synthesizeKey("KEY_Escape", {}, panel.documentGlobal);
+  await panel.updateComplete;
+  ok(!panel.widgets.failed, "Error dismissed");
+  SidebarController.hide();
+});
+
+add_task(async function test_composer_error_keeps_draft() {
+  let panel = await openWidgetsSidebar();
+  let win = await BrowserTestUtils.openNewBrowserWindow();
+  let otherPanel = await openWidgetsSidebar(win);
+  await typePrompt(otherPanel, OTHER_PROMPT);
+
+  await SimpleTest.promiseFocus(window);
+  await typePrompt(panel);
+  let { reject, run } = await submitPrompt(panel);
+  reject(Object.assign(new Error("413 status code"), { status: 413 }));
+  await Assert.rejects(run, error => error.code == "prompt_too_long", "Failed");
+  await waitForComposerFocus(panel);
+  is(panel.composer.error, "prompt_too_long", "Error with the failed prompt");
+  await otherPanel.updateComplete;
+  let { composer } = otherPanel;
+  is(composer.value, OTHER_PROMPT, "Draft kept");
+  is(composer.error, null, "No error on the draft");
+
+  await SimpleTest.promiseFocus(win);
+  composer.focus();
+  EventUtils.synthesizeKey("KEY_Escape", {}, otherPanel.documentGlobal);
+  await otherPanel.updateComplete;
+  ok(panel.widgets.failed, "Error kept");
+
+  await BrowserTestUtils.closeWindow(win);
+  await SimpleTest.promiseFocus(window);
+  panel.composer.focus();
+  EventUtils.synthesizeKey("KEY_Escape", {}, panel.documentGlobal);
+  await panel.updateComplete;
+  ok(!panel.widgets.failed, "Error dismissed");
   SidebarController.hide();
 });
 
@@ -439,7 +553,7 @@ add_task(async function test_placeholder_shown_in_every_window() {
   await otherPanel.placeholder.updateComplete;
   clickPlaceholderButton(
     otherPanel.placeholder,
-    "widget-placeholder-edit-button"
+    "widget-placeholder-dismiss-button"
   );
   await waitForComposerFocus(otherPanel);
   is(otherPanel.composer.value, PROMPT, "Prompt restored");
@@ -483,7 +597,7 @@ add_task(async function test_error_shown_in_later_window() {
   ok(!otherPanel.composeButton, "Compose button hidden");
 
   await placeholder.updateComplete;
-  clickPlaceholderButton(placeholder, "widget-placeholder-edit-button");
+  clickPlaceholderButton(placeholder, "widget-placeholder-dismiss-button");
   await waitForComposerFocus(otherPanel);
   is(otherPanel.composer.value, PROMPT, "Prompt restored");
   await panel.updateComplete;
@@ -494,7 +608,7 @@ add_task(async function test_error_shown_in_later_window() {
   SidebarController.hide();
 });
 
-add_task(async function test_try_again_keeps_draft() {
+add_task(async function test_dismiss_keeps_draft() {
   let panel = await openWidgetsSidebar();
   let win = await BrowserTestUtils.openNewBrowserWindow();
   let otherPanel = await openWidgetsSidebar(win);
@@ -511,11 +625,49 @@ add_task(async function test_try_again_keeps_draft() {
 
   await SimpleTest.promiseFocus(win);
   await placeholder.updateComplete;
-  clickPlaceholderButton(placeholder, "widget-placeholder-edit-button");
+  clickPlaceholderButton(placeholder, "widget-placeholder-dismiss-button");
   await waitForComposerFocus(otherPanel);
   is(otherPanel.composer, composer, "Composer kept");
   is(composer.value, OTHER_PROMPT, "Draft kept");
   ok(!composer.submitDisabled, "Submit enabled");
+
+  await BrowserTestUtils.closeWindow(win);
+  await SimpleTest.promiseFocus(window);
+  SidebarController.hide();
+});
+
+add_task(async function test_retry_keeps_draft() {
+  let panel = await openWidgetsSidebar();
+  let win = await BrowserTestUtils.openNewBrowserWindow();
+  let otherPanel = await openWidgetsSidebar(win);
+  await typePrompt(otherPanel, OTHER_PROMPT);
+
+  await SimpleTest.promiseFocus(window);
+  await typePrompt(panel);
+  let submitted = await submitPrompt(panel);
+  await failGeneration(panel, submitted);
+  await otherPanel.updateComplete;
+  let { composer, placeholder } = otherPanel;
+
+  await SimpleTest.promiseFocus(win);
+  await placeholder.updateComplete;
+  clickPlaceholderButton(placeholder, "widget-placeholder-retry-button");
+  let { reject } = await mockEngine.captureRequest({
+    purpose: PURPOSES.WIDGET_GENERATION,
+  });
+  await otherPanel.updateComplete;
+  is(otherPanel.composer, composer, "Composer kept");
+
+  await failGeneration(otherPanel, {
+    reject,
+    run: createSpy.lastCall.returnValue,
+  });
+  clickPlaceholderButton(
+    otherPanel.placeholder,
+    "widget-placeholder-dismiss-button"
+  );
+  await waitForComposerFocus(otherPanel);
+  is(otherPanel.composer.value, OTHER_PROMPT, "Draft kept");
 
   await BrowserTestUtils.closeWindow(win);
   await SimpleTest.promiseFocus(window);
@@ -613,7 +765,7 @@ add_task(async function test_edit_updates_widget_in_place() {
   let placeholder = await failGeneration(panel, failing);
   ok(!card(), "Card hidden after failure");
 
-  clickPlaceholderButton(placeholder, "widget-placeholder-edit-button");
+  clickPlaceholderButton(placeholder, "widget-placeholder-dismiss-button");
   await waitForComposerFocus(panel);
   is(composerChip(panel)?.label, "Widget A", "Chip restored");
 
@@ -684,6 +836,36 @@ add_task(async function test_removing_chip_creates_widget() {
 
   let addon = await finishCreation(submitted);
   isnot(addon.id, id, "New widget id");
+  SidebarController.hide();
+});
+
+add_task(async function test_composer_error_replaces_unedited_widget() {
+  registerCleanupFunction(clearOrderPrefs);
+  let panel = await openWidgetsSidebar();
+  let id = await installGeneratedWidget({
+    name: "Widget C",
+    prompt: STORED_PROMPT,
+  });
+  let win = await BrowserTestUtils.openNewBrowserWindow();
+  let otherPanel = await openWidgetsSidebar(win);
+  await editWidget(otherPanel, id);
+
+  await SimpleTest.promiseFocus(window);
+  await typePrompt(panel);
+  let { reject, run } = await submitPrompt(panel);
+  reject(Object.assign(new Error("413 status code"), { status: 413 }));
+  await Assert.rejects(run, error => error.code == "prompt_too_long", "Failed");
+  await otherPanel.updateComplete;
+  await otherPanel.composer.updateComplete;
+  is(otherPanel.composer.value, PROMPT, "Failed prompt");
+  ok(!composerChip(otherPanel), "No widget chip");
+
+  await BrowserTestUtils.closeWindow(win);
+  await SimpleTest.promiseFocus(window);
+  await waitForComposerFocus(panel);
+  EventUtils.synthesizeKey("KEY_Escape", {}, panel.documentGlobal);
+  await panel.updateComplete;
+  ok(!panel.widgets.failed, "Error dismissed");
   SidebarController.hide();
 });
 
