@@ -913,6 +913,16 @@ static Maybe<uint32_t> SelectContainerForNavigation(
   return Some(targetContainer);
 }
 
+// A load switched into another container must not reveal where it came from,
+// as when a link is opened in a new container tab from the context menu.
+static already_AddRefed<nsIReferrerInfo> CloneReferrerInfoWithoutSending(
+    nsIReferrerInfo* aReferrerInfo) {
+  nsCOMPtr<nsIURI> originalReferrer = aReferrerInfo->GetOriginalReferrer();
+  nsCOMPtr<nsIReferrerInfo> referrerInfo = new ReferrerInfo(
+      originalReferrer, aReferrerInfo->ReferrerPolicy(), false);
+  return referrerInfo.forget();
+}
+
 auto DocumentLoadListener::Open(nsDocShellLoadState* aLoadState,
                                 LoadInfo* aLoadInfo, nsLoadFlags aLoadFlags,
                                 uint32_t aCacheKey,
@@ -1043,6 +1053,12 @@ auto DocumentLoadListener::Open(nsDocShellLoadState* aLoadState,
     if (targetUserContextId && *targetUserContextId != attrs.mUserContextId) {
       attrs.mUserContextId = *targetUserContextId;
       mSwitchedContainer = true;
+
+      if (nsIReferrerInfo* referrerInfo = aLoadState->GetReferrerInfo()) {
+        nsCOMPtr<nsIReferrerInfo> newReferrerInfo =
+            CloneReferrerInfoWithoutSending(referrerInfo);
+        aLoadState->SetReferrerInfo(newReferrerInfo);
+      }
     }
   }
 
@@ -1350,8 +1366,8 @@ auto DocumentLoadListener::OpenDocument(
     nsDocShellLoadState* aLoadState, nsLoadFlags aLoadFlags, uint32_t aCacheKey,
     const Maybe<uint64_t>& aChannelId, const TimeStamp& aAsyncOpenTime,
     nsDOMNavigationTiming* aTiming, Maybe<dom::ClientInfo>&& aInfo,
-    bool aUriModified, Maybe<bool> aIsEmbeddingBlockedError,
-    dom::ContentParent* aContentParent, nsresult* aRv) -> RefPtr<OpenPromise> {
+    bool aUriModified, dom::ContentParent* aContentParent, nsresult* aRv)
+    -> RefPtr<OpenPromise> {
   LOG(("DocumentLoadListener [%p] OpenDocument [uri=%s]", this,
        aLoadState->URI()->GetSpecOrDefault().get()));
 
@@ -1369,8 +1385,8 @@ auto DocumentLoadListener::OpenDocument(
     constexpr nsLoadFlags allowedDifferentLoadFlags =
         nsLoadGroup::kInheritedLoadFlags |
         nsLoadGroup::LOAD_DOCUMENT_NEEDS_COOKIE;
-    const nsLoadFlags parentLoadFlags = aLoadState->CalculateChannelLoadFlags(
-        browsingContext, aUriModified, std::move(aIsEmbeddingBlockedError));
+    const nsLoadFlags parentLoadFlags =
+        aLoadState->CalculateChannelLoadFlags(browsingContext, aUriModified);
     const nsLoadFlags differing = parentLoadFlags ^ aLoadFlags;
     if (differing & ~allowedDifferentLoadFlags) {
 #ifdef MOZ_DIAGNOSTIC_ASSERT_ENABLED
@@ -1483,8 +1499,7 @@ auto DocumentLoadListener::OpenInParent(nsDocShellLoadState* aLoadState,
       CreateDocumentLoadInfo(browsingContext, aLoadState);
 
   nsLoadFlags loadFlags = loadState->CalculateChannelLoadFlags(
-      browsingContext, loadingInfo && loadingInfo->mInfo.GetURIWasModified(),
-      Nothing());
+      browsingContext, loadingInfo && loadingInfo->mInfo.GetURIWasModified());
 
   nsresult rv;
   return Open(loadState, loadInfo, loadFlags, cacheKey, Nothing(),
@@ -3602,6 +3617,18 @@ DocumentLoadListener::AsyncOnChannelRedirect(
     mSwitchedContainer =
         loadInfoFromChannel->GetOriginAttributes().mUserContextId !=
         bc->OriginAttributesRef().mUserContextId;
+  }
+
+  if (mSwitchedContainer) {
+    if (nsCOMPtr<nsIHttpChannel> newHttpChannel =
+            do_QueryInterface(aNewChannel)) {
+      if (nsCOMPtr<nsIReferrerInfo> referrerInfo =
+              newHttpChannel->GetReferrerInfo()) {
+        nsCOMPtr<nsIReferrerInfo> newReferrerInfo =
+            CloneReferrerInfoWithoutSending(referrerInfo);
+        (void)newHttpChannel->SetReferrerInfo(newReferrerInfo);
+      }
+    }
   }
 
   // Since we're redirecting away from aOldChannel, we should check if it

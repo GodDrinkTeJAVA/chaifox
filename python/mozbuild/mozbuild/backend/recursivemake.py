@@ -12,7 +12,6 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import reduce
 from io import StringIO
 from itertools import chain, repeat
-from operator import itemgetter
 from textwrap import dedent
 
 import mozpack.path as mozpath
@@ -238,13 +237,14 @@ def _write_directory_files(directories, substs, dry_run):
         )
         # Detect any Makefile.ins that contain variables on the moz.build-only
         # list.
-        _check_blacklisted_variables(makefile_in, content)
+        if not stub:
+            _check_blacklisted_variables(makefile_in, content)
         results.append((
             _write_file_avoid_write(backend_mk, backend_mk_content, dry_run),
             _write_file_avoid_write(makefile, content, dry_run),
             stub,
-            bool(re.search(r"(?:^|\s)tools.*::", content, re.M)),
-            bool(re.search(r"(?:^|\s)check.*::", content, re.M)),
+            not stub and bool(re.search(r"(?:^|\s)tools.*::", content, re.M)),
+            not stub and bool(re.search(r"(?:^|\s)check.*::", content, re.M)),
         ))
     return results
 
@@ -909,35 +909,13 @@ class RecursiveMakeBackend(MakeBackend):
                 current = None
             return current, all_subdirs, []
 
-        # build everything in parallel, including static dirs
-        # Because of bug 925236 and possible other unknown race conditions,
-        # don't parallelize the libs tier.
-        def libs_filter(current, subdirs):
-            if should_skip("libs", current) or current.startswith("subtiers/"):
-                current = None
-            return current, [], subdirs.dirs + subdirs.tests
-
-        # Because of bug 925236 and possible other unknown race conditions,
-        # don't parallelize the tools tier. There aren't many directories for
-        # this tier anyways.
-        def tools_filter(current, subdirs):
-            if should_skip("tools", current) or current.startswith("subtiers/"):
-                current = None
-            return current, [], subdirs.dirs + subdirs.tests
-
-        filters = [
-            ("export", parallel_filter),
-            ("libs", libs_filter),
-            ("misc", parallel_filter),
-            ("tools", tools_filter),
-            ("check", parallel_filter),
-        ]
+        tiers = ["export", "libs", "misc", "tools", "check"]
 
         root_deps_mk = Makefile()
 
         # Fill the dependencies for traversal of each tier.
-        for tier, filter in sorted(filters, key=itemgetter(0)):
-            main, all_deps = self._traversal.compute_dependencies(filter)
+        for tier in sorted(tiers):
+            main, all_deps = self._traversal.compute_dependencies(parallel_filter)
             for dir, deps in sorted(all_deps.items()):
                 if deps is not None or (dir in self._idl_dirs and tier == "export"):
                     rule = root_deps_mk.create_rule(["%s/%s" % (dir, tier)])
@@ -1084,8 +1062,8 @@ class RecursiveMakeBackend(MakeBackend):
         root_mk = Makefile()
 
         # Fill root.mk with the convenience variables.
-        for tier, filter in filters:
-            all_dirs = self._traversal.traverse("", filter)
+        for tier in tiers:
+            all_dirs = self._traversal.traverse("", parallel_filter)
             root_mk.add_statement("%s_dirs := %s" % (tier, " ".join(all_dirs)))
 
         # Need a list of compile targets because we can't use pattern rules:
@@ -1192,9 +1170,12 @@ class RecursiveMakeBackend(MakeBackend):
             rule.add_commands(commands)
 
             # The track says what the install put where. Giving it a rule lets
-            # another rule depend on it before the install has run.
+            # another rule depend on it before the install has run. The install
+            # runs in pre-export through install-manifests, so the track only
+            # depends on it when the track is missing.
+            track = f"$(DEPTH)/install_{underscored}.track"
             root_deps_mk.add_statement(
-                f"$(DEPTH)/install_{underscored}.track: {target} ;"
+                f"{track}: $(if $(wildcard {track}),,{target}) ;"
             )
 
         self._add_staged_objdir_rules(root_deps_mk)
@@ -1255,13 +1236,12 @@ class RecursiveMakeBackend(MakeBackend):
         track it depends on is.
         """
         archives = []
-        test_archives = []
         for obj in sorted(self._xpi_archives, key=lambda o: o.archive):
             base = mozpath.basedir(obj.install_target, self.INSTALL_MANIFEST_BASES)
             track = f"install_{base.replace('/', '_')}.track"
             archive = mozpath.join("$(DEPTH)", obj.archive)
             depfile = mozpath.join("$(MDDEPDIR)", "xpi", obj.archive + ".pp")
-            (test_archives if obj.destdir else archives).append(archive)
+            archives.append(archive)
 
             rule = root_deps_mk.create_rule([archive])
             rule.add_dependencies([mozpath.join("$(DEPTH)", track)])
@@ -1280,10 +1260,10 @@ class RecursiveMakeBackend(MakeBackend):
             # fragment is included, so the archive includes its own.
             root_deps_mk.add_statement(f"-include {depfile}")
 
+        # Everything an archive reads is installed in pre-export or by a rule
+        # it depends on, so the archives don't need to wait for the libs tier.
         if archives:
-            root_deps_mk.create_rule(["recurse_tools"]).add_dependencies(archives)
-        if test_archives:
-            root_deps_mk.create_rule(["recurse_misc"]).add_dependencies(test_archives)
+            root_deps_mk.create_rule(["recurse_misc"]).add_dependencies(archives)
 
     def _add_unified_build_rules(
         self,
@@ -2467,8 +2447,16 @@ class RecursiveMakeBackend(MakeBackend):
                     dep,
                 ))
 
+        # GNU make processes the double-colon rules of a target one after
+        # another, prerequisites included, so the bundles of a directory are
+        # prerequisites of one single-colon target for make to assemble them
+        # in parallel.
+        bundles_target = f"macos-bundles-{tier}"
+        bundle_target = "macos-bundle-" + spec_name.removesuffix(".bundle.json")
         fragment = Makefile()
-        rule = fragment.create_rule(targets=targets)
+        fragment.create_rule(targets=targets).add_dependencies([bundles_target])
+        fragment.create_rule(targets=[bundles_target]).add_dependencies([bundle_target])
+        rule = fragment.create_rule(targets=[bundle_target])
         rule.add_dependencies(
             [self._pretty_path(p, backend_file) for p in inputs] + [spec_name]
         )
@@ -2476,8 +2464,10 @@ class RecursiveMakeBackend(MakeBackend):
             f"$(call py_action,assemble_macos_bundle {safe_name},{spec_name})"
         ])
         fragment.dump(backend_file, removal_guard=False)
+        phony = [bundles_target, bundle_target]
         if spec["stage"]:
-            backend_file.write(".PHONY: repackage\n")
+            phony.append("repackage")
+        backend_file.write(f".PHONY: {' '.join(phony)}\n")
 
         self._no_skip[tier].add(backend_file.relobjdir)
 

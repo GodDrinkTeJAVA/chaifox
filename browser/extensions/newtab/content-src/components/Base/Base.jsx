@@ -19,7 +19,6 @@ import { Search } from "content-src/components/Search/Search";
 import { TopSites } from "content-src/components/TopSites/TopSites";
 import { Sections } from "content-src/components/Sections/Sections";
 import { Logo } from "content-src/components/Logo/Logo";
-import { Weather } from "content-src/components/Weather/Weather";
 import { WidgetsSidebar } from "content-src/components/Widgets/WidgetsSidebar";
 import { DownloadModalToggle } from "content-src/components/DownloadModalToggle/DownloadModalToggle";
 import { Notifications } from "content-src/components/Notifications/Notifications";
@@ -41,6 +40,7 @@ import {
   isWidgetEnabled,
   isWidgetToggleVisible,
   isWidgetsContainerVisible,
+  resolveWidgetSize,
 } from "common/WidgetsRegistry.mjs";
 import {
   isSideBySideActive,
@@ -1027,6 +1027,10 @@ export class BaseContent extends React.PureComponent {
     const mayHaveInferredPersonalization =
       prefs[PREF_INFERRED_PERSONALIZATION_SYSTEM];
     const mayHaveWeather = isWeatherAvailable(prefs);
+    const weatherSize = resolveWidgetSize(
+      WIDGET_REGISTRY.find(widget => widget.id === "weather"),
+      prefs
+    );
     const mayHaveWebNotifications =
       prefs["system.showWebNotifications"] ||
       prefs.trainhopConfig?.webNotifications?.enabled;
@@ -1086,12 +1090,6 @@ export class BaseContent extends React.PureComponent {
       mobileDownloadPromoVariantAEnabled ||
       mobileDownloadPromoVariantBEnabled ||
       mobileDownloadPromoVariantCEnabled;
-    const mobileDownloadPromoWrapperHeightModifier =
-      prefs["weather.display"] === "detailed" &&
-      weatherEnabled &&
-      mayHaveWeather
-        ? "is-tall"
-        : "";
     const sectionsEnabled = prefs["discoverystream.sections.enabled"];
     const sectionsCustomizeMenuPanelEnabled =
       prefs["discoverystream.sections.customizeMenuPanel.enabled"];
@@ -1447,10 +1445,7 @@ export class BaseContent extends React.PureComponent {
                 mayHaveCrosswordWidget={mayHaveCrosswordWidget}
                 mayHavePictureOfTheDayWidget={mayHavePictureOfTheDayWidget}
                 mayHaveRecentSearchesWidget={mayHaveRecentSearchesWidget}
-                mayHaveWeatherForecast={
-                  prefs["widgets.system.weatherForecast.enabled"]
-                }
-                weatherDisplay={prefs["weather.display"]}
+                weatherSize={weatherSize}
                 showing={customizeMenuVisible}
                 toggleSectionsMgmtPanel={this.toggleSectionsMgmtPanel}
                 activeSubpanel={this.state.activeSubpanel}
@@ -1489,16 +1484,7 @@ export class BaseContent extends React.PureComponent {
     return (
       <BaseContext.Provider value={baseContextValue}>
         <div className={featureClassName}>
-          <div className="weatherWrapper">
-            {!novaEnabled && weatherEnabled && (
-              <ErrorBoundary>
-                <Weather />
-              </ErrorBoundary>
-            )}
-          </div>
-          <div
-            className={`mobileDownloadPromoWrapper ${mobileDownloadPromoWrapperHeightModifier}`}
-          >
+          <div className="mobileDownloadPromoWrapper">
             {mobileDownloadPromoEnabled && mobileDownloadPromoVariantABorC && (
               <ErrorBoundary>
                 <DownloadModalToggle
@@ -1617,10 +1603,7 @@ export class BaseContent extends React.PureComponent {
               mayHaveCrosswordWidget={mayHaveCrosswordWidget}
               mayHavePictureOfTheDayWidget={mayHavePictureOfTheDayWidget}
               mayHaveRecentSearchesWidget={mayHaveRecentSearchesWidget}
-              mayHaveWeatherForecast={
-                prefs["widgets.system.weatherForecast.enabled"]
-              }
-              weatherDisplay={prefs["weather.display"]}
+              weatherSize={weatherSize}
               showing={customizeMenuVisible}
               toggleSectionsMgmtPanel={this.toggleSectionsMgmtPanel}
               activeSubpanel={this.state.activeSubpanel}

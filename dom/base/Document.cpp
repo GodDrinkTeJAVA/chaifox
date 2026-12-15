@@ -125,6 +125,7 @@
 #include "mozilla/StaticPrefs_page_load.h"
 #include "mozilla/StaticPrefs_privacy.h"
 #include "mozilla/StaticPrefs_security.h"
+#include "mozilla/StaticPrefs_svg.h"
 #include "mozilla/StaticPrefs_widget.h"
 #include "mozilla/StaticPresData.h"
 #include "mozilla/StorageAccess.h"
@@ -10617,17 +10618,32 @@ nsIPermissionDelegateHandler* Document::PermDelegateHandler() {
   return GetPermissionDelegateHandler();
 }
 
+bool Document::CanLoadExternalResource(nsIURI* aURI) const {
+  if (!mDisplayDocument) {
+    // If we're not an external resource ourselves, then everything is fair.
+    return true;
+  }
+  if (aURI->SchemeIs("data")) {
+    // data: uris are always fine.
+    return true;
+  }
+  return !StaticPrefs::svg_external_resource_document_only_allow_data_urls();
+}
+
 Document* Document::RequestExternalResource(
     nsIURI* aURI, nsIReferrerInfo* aReferrerInfo, nsINode* aRequestingNode,
     ExternalResourceLoad** aPendingLoad) {
   MOZ_ASSERT(aURI, "Must have a URI");
   MOZ_ASSERT(aRequestingNode, "Must have a node");
   MOZ_ASSERT(aReferrerInfo, "Must have a referrerInfo");
+  if (!CanLoadExternalResource(aURI)) {
+    *aPendingLoad = nullptr;
+    return nullptr;
+  }
   if (const RefPtr<Document> displayDoc = mDisplayDocument) {
     return displayDoc->RequestExternalResource(aURI, aReferrerInfo,
                                                aRequestingNode, aPendingLoad);
   }
-
   return mExternalResourceMap.RequestResource(
       aURI, aReferrerInfo, aRequestingNode, this, aPendingLoad);
 }
@@ -14553,7 +14569,7 @@ void Document::ScrollToRef() {
       fragmentDirective->FindTextFragmentsInDocument();
   // 2. If ranges is non-empty, then:
   // 2.1 Let firstRange be the first item of ranges
-  const RefPtr<Range> textDirectiveToScroll =
+  const RefPtr<Range> firstRange =
       !textDirectives.IsEmpty() ? textDirectives[0] : nullptr;
   // 2.2 Visually indicate each range in ranges in an implementation-defined
   // way. The indication must not be observable from author script. See § 3.7
@@ -14572,7 +14588,7 @@ void Document::ScrollToRef() {
   }
   // 2. If fragment is the empty string and no text directives have been
   // scrolled to, then return the special value top of the document.
-  if (!textDirectiveToScroll && mScrollToRef.IsEmpty()) {
+  if (!firstRange && mScrollToRef.IsEmpty()) {
     return;
   }
 
@@ -14601,13 +14617,15 @@ void Document::ScrollToRef() {
     }
   }
 
-  const bool scrollToTextDirective =
-      textDirectiveToScroll
-          ? fragmentDirective->IsTextDirectiveAllowedToBeScrolledTo() && scroll
-          : scroll;
+  const RefPtr<Range> textDirectiveToScroll =
+      firstRange && fragmentDirective->IsTextDirectiveAllowedToBeScrolledTo()
+          ? firstRange
+          : nullptr;
+  if (!textDirectiveToScroll && ref.IsEmpty()) {
+    return;
+  }
 
-  auto rv =
-      presShell->GoToAnchor(ref, textDirectiveToScroll, scrollToTextDirective);
+  auto rv = presShell->GoToAnchor(ref, textDirectiveToScroll, scroll);
 
   // 4. If potentialIndicatedElement is not null, then return
   // potentialIndicatedElement.

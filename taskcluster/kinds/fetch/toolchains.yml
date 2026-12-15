@@ -357,12 +357,12 @@ android-ndk-rs:
         repo: https://github.com/jamienicol/android-ndk-rs
         revision: abddf7b2a3f491637440e0418087f68fb4a401c1
 
-clang-19:
-    description: clang 19.1.7 source code
+clang-20:
+    description: clang 20.1.8 source code
     fetch:
         type: git
         repo: https://github.com/llvm/llvm-project
-        revision: cd708029e0b2869e80abe31ddb175f7c35361f90
+        revision: 87f0227cb60147a26a1eeb4fb06e3b505e9c7261
 
 clang-23:
     description: clang 23.1.6 source code
@@ -756,6 +756,17 @@ cpython-3.12.15:
         url: https://www.python.org/ftp/python/3.12.15/Python-3.12.15.tgz
         sha256: de1a241a519e0a3374fea98988d0b52c886743f9d953f23be8269cc7b59c5fab
         size: 27303440
+        artifact-name: cpython-source.tar.zst
+        strip-components: 1
+        add-prefix: cpython-source/
+
+cpython-3.13.18:
+    description: cpython 3.13.18 source code
+    fetch:
+        type: static-url
+        url: https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tgz
+        sha256: 99dbc847fb6a3fb26358370fb4c591215864116ebb584f2b89ab0b74c51dfa2a
+        size: 30215821
         artifact-name: cpython-source.tar.zst
         strip-components: 1
         add-prefix: cpython-source/
