@@ -39,7 +39,7 @@ from itertools import chain
 
 import mozpack.path as mozpath
 import mozshellutil
-from mach.util import record_resource_marker
+from mach.util import record_resource_marker, resource_marker
 from mozpack.files import FileFinder
 
 from mozbuild.backend.configenvironment import ConfigEnvironment
@@ -66,7 +66,6 @@ from .context import (
     TemplateContext,
 )
 from .sandbox import (
-    CodeCache,
     Sandbox,
     SandboxError,
     SandboxExecutionError,
@@ -321,10 +320,10 @@ class MozbuildSandbox(Sandbox):
     evaluation.
     """
 
-    def __init__(self, context, metadata={}, finder=default_finder, code_cache=None):
+    def __init__(self, context, metadata={}, finder=default_finder):
         assert isinstance(context, Context)
 
-        Sandbox.__init__(self, context, finder=finder, code_cache=code_cache)
+        Sandbox.__init__(self, context, finder=finder)
 
         self._log = logging.getLogger(__name__)
 
@@ -1016,14 +1015,13 @@ class BuildReader:
     each sandbox evaluation. Its return value is ignored.
     """
 
-    def __init__(self, config, finder=default_finder, code_cache=None):
+    def __init__(self, config, finder=default_finder):
         self.config = config
 
         self._log = logging.getLogger(__name__)
         self._read_files = {}
         self._execution_stack = []
         self.finder = finder
-        self._code_cache = code_cache
 
         # Finder patterns to ignore when searching for moz.build files.
         # Keep this logic in sync with `all_mozbuild_paths`
@@ -1141,7 +1139,8 @@ class BuildReader:
                 yield gyp_context
             self._gyp_execution_time += g.execution_time
         self._gyp_file_count += len(all_gyp_paths)
-        self._gyp_worker_pool.shutdown()
+        with resource_marker("configure", "stop moz.build reader processes"):
+            self._gyp_worker_pool.shutdown()
 
     def all_mozbuild_paths(self):
         """Iterator over all available moz.build files.
@@ -1353,14 +1352,10 @@ class BuildReader:
     _worker_reader = None
 
     @staticmethod
-    def _init_worker(
-        config, finder, gyp_env, process, split_time, split_count, code_cache_path
-    ):
+    def _init_worker(config, finder, gyp_env, process, split_time, split_count):
         _init_gyp_worker(gyp_env)
         reader = BuildReader._worker_reader = BuildReader(
-            config,
-            finder or default_finder,
-            code_cache=code_cache_path and CodeCache(code_cache_path),
+            config, finder or default_finder
         )
         reader.PARALLEL_READ_SPLIT_TIME = split_time
         reader.PARALLEL_READ_SPLIT_COUNT = split_count
@@ -1463,8 +1458,7 @@ class BuildReader:
             self._read_files,
             self._file_count,
         ))
-        code_cache_used = self._code_cache and self._code_cache.take_used()
-        return data.getvalue(), self._split_reads, code_cache_used
+        return data.getvalue(), self._split_reads
 
     def _split_parent(self, index, descent):
         """Returns the context of the moz.build file whose DIRS has the last
@@ -1516,7 +1510,6 @@ class BuildReader:
                 process,
                 self.PARALLEL_READ_SPLIT_TIME,
                 self.PARALLEL_READ_SPLIT_COUNT,
-                self._code_cache and self._code_cache.path,
             ),
         )
         # The GYP processors use the same pool, as forking the workers of a
@@ -1528,10 +1521,12 @@ class BuildReader:
             self._defer_gyp = True
             try:
                 items = self._read_top()
-                futures = [
-                    self._submit_subtree(pool, i, (read[0],), 1)
-                    for i, read in enumerate(self._deferred_reads)
-                ]
+                # The worker processes are started on the first submission.
+                with resource_marker("configure", "start moz.build reader processes"):
+                    futures = [
+                        self._submit_subtree(pool, i, (read[0],), 1)
+                        for i, read in enumerate(self._deferred_reads)
+                    ]
                 for item in items:
                     if isinstance(item, int):
                         contexts = self._receive_subtree(futures[item])
@@ -1559,22 +1554,21 @@ class BuildReader:
 
     def _submit_subtree(self, pool, index, descent, count):
         """Submits _read_subtree(index, descent, count) to the pool. Returns a
-        future giving the pickled contexts, the futures of the subtrees the
-        worker left to read, which are submitted as soon as it returns, and the
-        code cache entries the worker used, or the error message and None."""
+        future giving the pickled contexts and the futures of the subtrees the
+        worker left to read, which are submitted as soon as it returns, or the
+        error message and None."""
         future = Future()
 
         def done(worker_future):
             try:
                 result = worker_future.result()
                 if isinstance(result, str):
-                    future.set_result((result, None, None))
+                    future.set_result((result, None))
                     return
-                data, splits, code_cache_used = result
+                data, splits = result
                 future.set_result((
                     data,
                     [self._submit_subtree(pool, index, d, c) for d, c in splits],
-                    code_cache_used,
                 ))
             except BaseException as e:
                 # Including the pool being shut down after an error.
@@ -1589,11 +1583,9 @@ class BuildReader:
         """Yields the contexts of a subtree read by a worker process, and of
         the subtrees it left to read as subtrees of their own."""
         start = time.monotonic()
-        result, split_futures, code_cache_used = future.result()
+        result, split_futures = future.result()
         if isinstance(result, str):
             raise _SubtreeError(result)
-        if code_cache_used:
-            self._code_cache.update_used(code_cache_used)
         # Unpickling only creates objects that stay alive, but the garbage
         # collections it triggers go through all the objects of the contexts
         # received before, which makes it 5 times slower.
@@ -1839,12 +1831,7 @@ class BuildReader:
             config.topobjdir = topobjdir
 
         context = Context(VARIABLES, config, self.finder)
-        sandbox = MozbuildSandbox(
-            context,
-            metadata=metadata,
-            finder=self.finder,
-            code_cache=self._code_cache,
-        )
+        sandbox = MozbuildSandbox(context, metadata=metadata, finder=self.finder)
         sandbox.exec_file(path)
         hook = config.substs.get("MOZ_BUILD_HOOK")
         if hook:

@@ -784,7 +784,7 @@ void wasm::AssertDenormalsEnabled(MacroAssembler& masm) {
 
   Label ok;
   masm.branchTest32(Assembler::Zero, mxcsr, Imm32(MxcsrDenormalsDisabled), &ok);
-  masm.breakpoint();
+  masm.crash();
   masm.bind(&ok);
 
   masm.freeStack(sizeof(uintptr_t));
@@ -1064,11 +1064,12 @@ void wasm::GenerateFunctionPrologue(MacroAssembler& masm,
   AutoForbidNops afn(&masm);
 #endif
 
-  // Flush pending pools so they do not get dumped between the 'begin' and
-  // 'uncheckedCallEntry' offsets since the difference must be less than
-  // UINT8_MAX to be stored in CodeRange::funcbeginToUncheckedCallEntry_.
-  // (Pending pools can be large.)
-  masm.flushBuffer();
+  // Flush a pending pool that could become due before the function body, so
+  // that it does not get dumped between the 'begin' and 'uncheckedCallEntry'
+  // offsets. The checked call entry must be at WasmCheckedCallEntryOffset, and
+  // the unchecked call entry where the code below expects it, at a distance
+  // that fits in CodeRange::beginToUncheckedCallEntry_.
+  masm.flushBufferIfDue();
   masm.haltingAlign(CodeAlignment);
 
   Label functionBody;
@@ -1624,7 +1625,7 @@ static void AssertNoWasmExitFPInJitExit(MacroAssembler& masm) {
   masm.branchTestPtr(Assembler::Zero,
                      Address(scratch, JitActivation::offsetOfPackedExitFP()),
                      Imm32(ExitFPTag), &ok);
-  masm.breakpoint();
+  masm.crash();
   masm.bind(&ok);
 #endif
 }

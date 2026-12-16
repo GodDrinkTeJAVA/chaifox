@@ -8964,7 +8964,7 @@ void CodeGenerator::emitWasmAnyrefResultChecks(LInstruction* lir,
   masm.branchWasmRefIsSubtype(output, wasm::MaybeRefType(), destType.value(),
                               &ok, /*onSuccess=*/true,
                               /*signalNullChecks=*/false, temp1, temp2, temp3);
-  masm.breakpoint();
+  masm.crash();
   masm.bind(&ok);
 
   if (needs.needScratch2) {
@@ -10841,7 +10841,7 @@ void CodeGenerator::visitWasmCall(LWasmCall* lir) {
 #ifdef DEBUG
   Label ok;
   masm.branchTestStackPtr(Assembler::Zero, Imm32(WasmStackAlignment - 1), &ok);
-  masm.breakpoint();
+  masm.crash();
   masm.bind(&ok);
 #endif
 
@@ -18452,9 +18452,12 @@ template <typename T>
 static void EmitLoadAndUnbox(MacroAssembler& masm, const T& src, MIRType type,
                              bool fallible, AnyRegister dest, Register64 temp,
                              Label* fail) {
-  MOZ_ASSERT_IF(type == MIRType::Double, temp != Register64::Invalid());
   if (type == MIRType::Double) {
     MOZ_ASSERT(dest.isFloat());
+    if (temp == Register64::Invalid()) {
+      masm.ensureDouble(src, dest.fpu(), fail);
+      return;
+    }
 #if defined(JS_NUNBOX32)
     auto tempVal = ValueOperand(temp.high, temp.low);
 #else
@@ -21140,8 +21143,7 @@ void CodeGenerator::visitHasClass(LHasClass* ins) {
   Register output = ToRegister(ins->output());
 
   masm.loadObjClassUnsafe(lhs, output);
-  masm.cmpPtrSet(Assembler::Equal, output, ImmPtr(ins->mir()->getClass()),
-                 output);
+  masm.cmpPtrSet(Assembler::Equal, output, ImmPtr(ins->mir()->clasp()), output);
 }
 
 void CodeGenerator::visitHasShape(LHasShape* ins) {
