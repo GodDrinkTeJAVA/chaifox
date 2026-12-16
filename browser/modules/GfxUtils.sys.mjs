@@ -2,19 +2,54 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-/**
- * Global browser interface with graphics utilities.
- */
-var gGfxUtils = {
-  _isRecording: false,
-  _isTransactionLogging: false,
-  _isCapturingFrames: false,
+import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
 
-  init() {
-    if (Services.prefs.getBoolPref("gfx.webrender.debug.enable-capture")) {
-      this.registerCaptureShortcuts();
+/**
+ * Per-window graphics debugging utilities. Use `GfxUtils.forWindow(window)` to
+ * get a window's instance.
+ */
+export class GfxUtils {
+  static #instances = new WeakMap();
+
+  /**
+   * Returns the window's instance, creating it on first use. Callers don't
+   * need `GfxUtils.init` to have run first: the capture methods only need the
+   * window.
+   *
+   * @param {Window} window
+   * @returns {GfxUtils}
+   */
+  static forWindow(window) {
+    let instance = GfxUtils.#instances.get(window);
+    if (!instance) {
+      instance = new GfxUtils(window);
+      GfxUtils.#instances.set(window, instance);
     }
-  },
+    return instance;
+  }
+
+  /**
+   * Registers the window's capture shortcuts, if captures are enabled. The
+   * window calls this on idle once session restore has finished.
+   *
+   * @param {Window} window
+   */
+  static init(window) {
+    if (Services.prefs.getBoolPref("gfx.webrender.debug.enable-capture")) {
+      GfxUtils.forWindow(window).registerCaptureShortcuts();
+    }
+  }
+
+  #window;
+  #isRecording = false;
+  #isCapturingFrames = false;
+
+  /**
+   * @param {Window} window The browser window the utilities act on.
+   */
+  constructor(window) {
+    this.#window = window;
+  }
 
   /**
    * Registers the keyboard shortcuts triggering WebRender captures. This is only
@@ -24,6 +59,7 @@ var gGfxUtils = {
    * disabled.
    */
   registerCaptureShortcuts() {
+    let { document } = this.#window;
     // A key element only takes effect if it is added to the document as part of
     // a keyset, since the handlers of a keyset are built when it is inserted.
     let keyset = document.createXULElement("keyset");
@@ -47,40 +83,40 @@ var gGfxUtils = {
     }
 
     document.documentElement.appendChild(keyset);
-  },
+  }
 
   /**
    * Toggle composition recording for the current window.
    */
   toggleWindowRecording() {
-    window.windowUtils.setCompositionRecording(!this._isRecording);
-    this._isRecording = !this._isRecording;
-  },
+    this.#window.windowUtils.setCompositionRecording(!this.#isRecording);
+    this.#isRecording = !this.#isRecording;
+  }
   /**
    * Trigger a WebRender capture of the current state into a local folder.
    */
   webrenderCapture() {
-    window.windowUtils.wrCapture();
-  },
+    this.#window.windowUtils.wrCapture();
+  }
 
-  captureSequencePath: "wr-capture-sequence",
-  captureSequenceFlags:
-    window.windowUtils.WR_CAPTURE_SCENE |
-    window.windowUtils.WR_CAPTURE_EXTERNALS,
+  captureSequencePath = "wr-capture-sequence";
+  captureSequenceFlags =
+    Ci.nsIDOMWindowUtils.WR_CAPTURE_SCENE |
+    Ci.nsIDOMWindowUtils.WR_CAPTURE_EXTERNAL_RESOURCES;
 
   /**
    * Trigger a WebRender capture of the current state and future state
    * into a local folder. If called again, it will stop capturing.
    */
   toggleWebrenderCaptureSequence() {
-    this._isCapturingFrames = !this._isCapturingFrames;
-    if (this._isCapturingFrames) {
-      window.windowUtils.wrStartCaptureSequence(
+    this.#isCapturingFrames = !this.#isCapturingFrames;
+    if (this.#isCapturingFrames) {
+      this.#window.windowUtils.wrStartCaptureSequence(
         this.captureSequencePath,
         this.captureSequenceFlags
       );
     } else {
-      window.windowUtils.wrStopCaptureSequence();
+      this.#window.windowUtils.wrStopCaptureSequence();
     }
-  },
-};
+  }
+}
