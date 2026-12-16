@@ -11,6 +11,7 @@ DIRS += [
     "memories",
     "agents",
     "search",
+    "tools",
 ]
 
 BROWSER_CHROME_MANIFESTS += [
@@ -39,7 +40,6 @@ MOZ_SRC_FILES += [
     "SecurityProperties.sys.mjs",
     "SmartFormFillModel.sys.mjs",
     "SmartWindowLocation.sys.mjs",
-    "SmartWindowNavigationInfo.sys.mjs",
     "TelemetryManager.sys.mjs",
     "TelemetryQueue.sys.mjs",
     "TelemetryUtils.sys.mjs",
