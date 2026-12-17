@@ -86,7 +86,9 @@ def get_digest_data(config, run, taskdesc, fetches):
     env = taskdesc["worker"].get("env", {})
     # Scripts shared with other platforms source these helpers; only tasks that
     # fetch the matching SDK run them.
-    scripts = [Path(GECKO, f).read_text() for f in files if f.endswith(".sh")]
+    scripts = [
+        Path(GECKO, f).read_text(encoding="utf-8") for f in files if f.endswith(".sh")
+    ]
     for helper, sdk_fetches in SOURCED_HELPERS.items():
         if any(
             (t if isinstance(t, str) else t["name"]).startswith(sdk_fetches)
