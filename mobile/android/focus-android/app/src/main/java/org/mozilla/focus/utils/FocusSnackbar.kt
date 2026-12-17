@@ -49,6 +49,14 @@ private constructor(
         }
     }
 
+    /** Sets an action to be performed on clicking the entire [FocusSnackbar]. */
+    fun setOnClickListener(action: (Context) -> Unit) = apply {
+        binding.root.setOnClickListener {
+            action.invoke(it.context)
+            dismiss()
+        }
+    }
+
     companion object {
         const val LENGTH_LONG = Snackbar.LENGTH_LONG
         const val LENGTH_SHORT = Snackbar.LENGTH_SHORT

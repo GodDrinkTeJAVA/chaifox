@@ -255,4 +255,33 @@ class FenixSnackbarDelegateTest {
         composeSnackbarState.action?.onClick()
         assertTrue(invoked)
     }
+
+    @Test
+    fun `GIVEN an onClick callback WHEN the snackbar state is made THEN the whole snackbar is clickable without an action button`() {
+        var invoked = false
+        val snackbarState =
+            delegate.makeSnackbarState(
+                snackBarParentView = view,
+                text = APP_NAME,
+                duration = LENGTH_LONG,
+                isError = false,
+                actionText = null,
+                withDismissAction = false,
+                onClick = { invoked = true },
+                listener = null,
+            )
+
+        assertNull(snackbarState.action)
+        val snackbarData = snackbarState.toSnackbarData()
+        assertNull(snackbarData.visuals.actionLabel)
+        assertTrue(snackbarData.visuals.isClickable)
+
+        every { view.isAttachedToWindow } returns false
+        snackbarData.performAction()
+        assertFalse(invoked)
+
+        every { view.isAttachedToWindow } returns true
+        snackbarData.performAction()
+        assertTrue(invoked)
+    }
 }

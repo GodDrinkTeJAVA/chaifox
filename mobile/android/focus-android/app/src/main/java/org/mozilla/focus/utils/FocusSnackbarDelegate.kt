@@ -20,6 +20,7 @@ class FocusSnackbarDelegate(private val view: View) : SnackbarDelegate {
         isError: Boolean,
         action: Int,
         withDismissAction: Boolean,
+        onClick: ((View) -> Unit)?,
         listener: ((View) -> Unit)?,
     ) =
         show(
@@ -29,6 +30,7 @@ class FocusSnackbarDelegate(private val view: View) : SnackbarDelegate {
             duration = duration,
             action = if (action == 0) null else snackBarParentView.context.getString(action),
             withDismissAction = withDismissAction,
+            onClick = onClick,
             listener = listener,
         )
 
@@ -41,6 +43,7 @@ class FocusSnackbarDelegate(private val view: View) : SnackbarDelegate {
         isError: Boolean,
         action: String?,
         withDismissAction: Boolean,
+        onClick: ((v: View) -> Unit)?,
         listener: ((v: View) -> Unit)?,
     ) {
         if (listener != null && action != null) {
@@ -50,6 +53,14 @@ class FocusSnackbarDelegate(private val view: View) : SnackbarDelegate {
                 )
                 .setText(text)
                 .setAction(action) { listener.invoke(view) }
+                .show()
+        } else if (onClick != null) {
+            FocusSnackbar.make(
+                    view = view,
+                    duration = FocusSnackbar.LENGTH_LONG,
+                )
+                .setText(text)
+                .setOnClickListener { onClick.invoke(view) }
                 .show()
         } else {
             FocusSnackbar.make(

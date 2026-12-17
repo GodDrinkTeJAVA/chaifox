@@ -4,6 +4,8 @@
 
 package mozilla.components.compose.base.snackbar
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
@@ -17,12 +19,15 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,7 +62,10 @@ fun Snackbar(
     actionOnNewLine: Boolean = false,
 ) {
     val dismissState = rememberSwipeToDismissBoxState()
+    val interactionSource = remember { MutableInteractionSource() }
+    val visuals = snackbarData.visuals as? SnackbarVisuals
     val actionLabel = snackbarData.visuals.actionLabel
+    val isClickable = visuals?.isClickable == true && actionLabel == null
     val actionComposable: (@Composable () -> Unit)? = actionLabel?.let {
         @Composable { SnackbarAction(actionLabel = it, onClick = snackbarData::performAction) }
     }
@@ -86,13 +94,27 @@ fun Snackbar(
     ) {
         M3Snackbar(
             modifier =
-                modifier.padding(SnackbarPadding).semantics { testTagsAsResourceId = true }.testTag(SNACKBAR_TEST_TAG),
+                modifier
+                    .padding(SnackbarPadding)
+                    .then(
+                        if (isClickable) {
+                            Modifier.clickable(
+                                interactionSource = interactionSource,
+                                indication = ripple(color = SnackbarDefaults.contentColor),
+                                role = Role.Button,
+                                onClick = snackbarData::performAction,
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .semantics { testTagsAsResourceId = true }
+                    .testTag(SNACKBAR_TEST_TAG),
             action = actionComposable,
             dismissAction = dismissActionComposable,
             actionOnNewLine = actionOnNewLine,
         ) {
             Column {
-                val visuals = snackbarData.visuals as? SnackbarVisuals
                 Text(
                     text = snackbarData.visuals.message,
                     overflow = TextOverflow.Ellipsis,
@@ -168,6 +190,7 @@ class SnackbarData(
  * @param actionLabel Optional label for the action button.
  * @param withDismissAction Whether to show a dismiss icon alongside the Snackbar.
  * @param duration The amount of time the Snackbar will be shown.
+ * @param isClickable Whether tapping anywhere on the Snackbar performs its action.
  */
 open class SnackbarVisuals(
     override val message: String,
@@ -176,6 +199,7 @@ open class SnackbarVisuals(
     override val actionLabel: String? = null,
     override val withDismissAction: Boolean = false,
     override val duration: SnackbarDuration = SnackbarDuration.Short,
+    open val isClickable: Boolean = false,
 ) : M3SnackbarVisuals {
 
     /**
@@ -187,6 +211,7 @@ open class SnackbarVisuals(
      * @param actionLabel The updated label for the action button.
      * @param withDismissAction Whether to show a dismiss icon alongside the Snackbar.
      * @param duration The updated display duration for the Snackbar.
+     * @param isClickable Whether tapping anywhere on the Snackbar performs its action.
      * @return A new [SnackbarVisuals] instance with the provided values.
      */
     open fun copy(
@@ -196,6 +221,7 @@ open class SnackbarVisuals(
         actionLabel: String? = this.actionLabel,
         withDismissAction: Boolean = this.withDismissAction,
         duration: SnackbarDuration = this.duration,
+        isClickable: Boolean = this.isClickable,
     ): SnackbarVisuals =
         SnackbarVisuals(
             message = message,
@@ -204,6 +230,7 @@ open class SnackbarVisuals(
             actionLabel = actionLabel,
             withDismissAction = withDismissAction,
             duration = duration,
+            isClickable = isClickable,
         )
 }
 

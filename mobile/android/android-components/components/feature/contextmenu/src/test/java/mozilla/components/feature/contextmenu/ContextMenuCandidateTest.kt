@@ -259,7 +259,9 @@ class ContextMenuCandidateTest {
 
         assertEquals(2, store.state.tabs.size)
         assertTrue(snackbarDelegate.hasShownSnackbar)
-        assertNotNull(snackbarDelegate.lastActionListener)
+        assertEquals(0, snackbarDelegate.lastAction)
+        assertNull(snackbarDelegate.lastActionListener)
+        assertNotNull(snackbarDelegate.lastOnClick)
         assertEquals("https://firefox.com", store.state.tabs.last().content.url)
     }
 
@@ -296,7 +298,7 @@ class ContextMenuCandidateTest {
 
         assertEquals("https://www.mozilla.org", store.state.selectedTab!!.content.url)
 
-        snackbarDelegate.lastActionListener!!.invoke(mock())
+        snackbarDelegate.lastOnClick!!.invoke(mock())
 
         assertEquals("https://firefox.com", store.state.selectedTab!!.content.url)
     }
@@ -493,7 +495,9 @@ class ContextMenuCandidateTest {
 
         assertEquals(2, store.state.tabs.size)
         assertTrue(snackbarDelegate.hasShownSnackbar)
-        assertNotNull(snackbarDelegate.lastActionListener)
+        assertEquals(0, snackbarDelegate.lastAction)
+        assertNull(snackbarDelegate.lastActionListener)
+        assertNotNull(snackbarDelegate.lastOnClick)
         assertEquals("https://firefox.com", store.state.tabs.last().content.url)
     }
 
@@ -531,7 +535,7 @@ class ContextMenuCandidateTest {
         assertEquals("https://www.mozilla.org", store.state.selectedTab!!.content.url)
         assertEquals(2, store.state.tabs.size)
 
-        snackbarDelegate.lastActionListener!!.invoke(mock())
+        snackbarDelegate.lastOnClick!!.invoke(mock())
 
         assertEquals("https://firefox.com", store.state.selectedTab!!.content.url)
     }
@@ -644,13 +648,15 @@ class ContextMenuCandidateTest {
         assertFalse(store.state.tabs.last().content.private)
         assertEquals("https://firefox.com", store.state.tabs.last().content.url)
         assertTrue(snackbarDelegate.hasShownSnackbar)
-        assertNotNull(snackbarDelegate.lastActionListener)
+        assertEquals(0, snackbarDelegate.lastAction)
+        assertNull(snackbarDelegate.lastActionListener)
+        assertNotNull(snackbarDelegate.lastOnClick)
 
         // Snackbar action
 
         assertEquals("https://www.mozilla.org", store.state.selectedTab!!.content.url)
 
-        snackbarDelegate.lastActionListener!!.invoke(mock())
+        snackbarDelegate.lastOnClick!!.invoke(mock())
 
         assertEquals("https://firefox.com", store.state.selectedTab!!.content.url)
     }
@@ -2448,6 +2454,8 @@ private fun ClipboardManager.isPrimaryClipSensitive(): Boolean =
 
 private class TestSnackbarDelegate : SnackbarDelegate {
     var hasShownSnackbar = false
+    var lastAction = 0
+    var lastOnClick: ((v: View) -> Unit)? = null
     var lastActionListener: ((v: View) -> Unit)? = null
 
     override fun show(
@@ -2459,9 +2467,12 @@ private class TestSnackbarDelegate : SnackbarDelegate {
         isError: Boolean,
         action: Int,
         withDismissAction: Boolean,
+        onClick: ((v: View) -> Unit)?,
         listener: ((v: View) -> Unit)?,
     ) {
         hasShownSnackbar = true
+        lastAction = action
+        lastOnClick = onClick
         lastActionListener = listener
     }
 
@@ -2474,6 +2485,7 @@ private class TestSnackbarDelegate : SnackbarDelegate {
         isError: Boolean,
         action: String?,
         withDismissAction: Boolean,
+        onClick: ((v: View) -> Unit)?,
         listener: ((v: View) -> Unit)?,
-    ) = show(snackBarParentView, 0, "", null, duration, isError, 0, false, listener)
+    ) = show(snackBarParentView, 0, "", null, duration, isError, 0, false, onClick, listener)
 }

@@ -29,6 +29,7 @@ private val defaultOnDismiss: () -> Unit = {}
  * @property action Optional action within the Snackbar.
  * @property withDismissAction Whether to display a dismiss button.
  * @property onDismiss Invoked when the Snackbar is dismissed.
+ * @property onClick Optional callback invoked when the Snackbar itself is clicked.
  */
 data class SnackbarState(
     val message: String,
@@ -38,6 +39,7 @@ data class SnackbarState(
     val action: Action? = defaultAction,
     val withDismissAction: Boolean = false,
     val onDismiss: () -> Unit = defaultOnDismiss,
+    val onClick: (() -> Unit)? = null,
 ) {
 
     /** A sealed type to represent a Snackbar's display duration. */
@@ -103,9 +105,10 @@ data class SnackbarState(
                     actionLabel = action?.label,
                     withDismissAction = withDismissAction,
                     duration = toSnackbarDuration(),
+                    isClickable = onClick != null,
                 ),
             dismiss = onDismiss,
-            performAction = action?.onClick ?: {},
+            performAction = action?.onClick ?: onClick ?: {},
         )
     }
 }
