@@ -35,6 +35,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mozilla.fenix.GleanMetrics.Events
+import org.mozilla.fenix.GleanMetrics.ShortcutsMenu
 import org.mozilla.fenix.GleanMetrics.SyncAuth
 import org.mozilla.fenix.components.IntentProcessorType
 import org.mozilla.fenix.components.IntentProcessors
@@ -134,6 +135,8 @@ class IntentReceiverActivityTest {
             val intent = Intent()
             intent.action = NewTabShortcutIntentProcessor.ACTION_OPEN_PRIVATE_TAB
             assertNull(Events.openedLink.testGetValue())
+            assertNull(ShortcutsMenu.newPrivateTabTapped.testGetValue())
+            assertNull(ShortcutsMenu.newTabTapped.testGetValue())
 
             coEvery { intentProcessors.intentProcessor.process(intent) } returns false
             coEvery { intentProcessors.customTabIntentProcessor.process(intent) } returns false
@@ -145,6 +148,8 @@ class IntentReceiverActivityTest {
             val actualIntent = shadow.peekNextStartedActivity()
 
             assertNotNull(Events.openedLink.testGetValue())
+            assertEquals(1, ShortcutsMenu.newPrivateTabTapped.testGetValue()?.size)
+            assertNull(ShortcutsMenu.newTabTapped.testGetValue())
             assertThat(
                 actualIntent,
                 allOf(
@@ -168,6 +173,8 @@ class IntentReceiverActivityTest {
             val intent = Intent()
             intent.action = NewTabShortcutIntentProcessor.ACTION_OPEN_PRIVATE_TAB
             assertNull(Events.openedLink.testGetValue())
+            assertNull(ShortcutsMenu.newPrivateTabTapped.testGetValue())
+            assertNull(ShortcutsMenu.newTabTapped.testGetValue())
 
             coEvery { intentProcessors.intentProcessor.process(intent) } returns false
             coEvery { intentProcessors.customTabIntentProcessor.process(intent) } returns false
@@ -179,6 +186,8 @@ class IntentReceiverActivityTest {
             val actualIntent = shadow.peekNextStartedActivity()
 
             assertNotNull(Events.openedLink.testGetValue())
+            assertEquals(1, ShortcutsMenu.newPrivateTabTapped.testGetValue()?.size)
+            assertNull(ShortcutsMenu.newTabTapped.testGetValue())
             assertThat(
                 actualIntent,
                 allOf(
@@ -194,8 +203,10 @@ class IntentReceiverActivityTest {
     @Test
     fun `process intent with action OPEN_TAB`() = runTest {
         assertNull(Events.openedLink.testGetValue())
+        assertNull(ShortcutsMenu.newTabTapped.testGetValue())
         val intent = Intent()
         intent.action = NewTabShortcutIntentProcessor.ACTION_OPEN_TAB
+        coEvery { intentProcessors.intentProcessor.process(intent) } returns false
 
         val activity = Robolectric.buildActivity(IntentReceiverActivity::class.java, intent).get()
         attachMocks(activity)
@@ -207,6 +218,8 @@ class IntentReceiverActivityTest {
         assertEquals(HomeActivity::class.java.name, actualIntent.component?.className)
         assertEquals(false, actualIntent.getBooleanExtra(HomeActivity.PRIVATE_BROWSING_MODE, false))
         assertNotNull(Events.openedLink.testGetValue())
+        assertEquals(1, ShortcutsMenu.newTabTapped.testGetValue()?.size)
+        assertNull(ShortcutsMenu.newPrivateTabTapped.testGetValue())
     }
 
     @Test
