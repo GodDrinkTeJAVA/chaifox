@@ -219,20 +219,26 @@ def metadata_for_app(app, aab=False):
     # Fenix Debug/Nightly/Beta/Release
     # NOTE: We target the `IntentReceiverActivity` since that is what is used when
     #       opening URLs which is often what callers want to do.
-    elif app in {"fenix", "fenix.debug", "org.mozilla.fenix.debug"}:
-        package_name = "org.mozilla.fenix.debug"
+    elif app in {
+        "fenix",
+        "fenix.debug",
+        "chaifox",
+        "chaifox.debug",
+        "org.chaifox.debug",
+    }:
+        package_name = "org.chaifox.debug"
         activity_name = "org.mozilla.fenix.IntentReceiverActivity"
         install_apk = "install-fenix"
-    elif app in {"fenix.nightly", "org.mozilla.fenix"}:
-        package_name = "org.mozilla.fenix"
+    elif app in {"fenix.nightly", "chaifox.nightly", "org.chaifox.nightly"}:
+        package_name = "org.chaifox.nightly"
         activity_name = "org.mozilla.fenix.IntentReceiverActivity"
         install_apk = "install-fenix-nightly"
-    elif app in {"fenix.beta", "org.mozilla.firefox_beta"}:
-        package_name = "org.mozilla.firefox_beta"
+    elif app in {"fenix.beta", "chaifox.beta", "org.chaifox.beta"}:
+        package_name = "org.chaifox.beta"
         activity_name = "org.mozilla.fenix.IntentReceiverActivity"
         install_apk = "install-fenix-beta"
-    elif app in {"fenix.release", "org.mozilla.firefox"}:
-        package_name = "org.mozilla.firefox"
+    elif app in {"fenix.release", "chaifox.release", "org.chaifox.browser"}:
+        package_name = "org.chaifox.browser"
         activity_name = "org.mozilla.fenix.IntentReceiverActivity"
         install_apk = "install-fenix-release"
 
