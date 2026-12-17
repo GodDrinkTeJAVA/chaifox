@@ -33,7 +33,7 @@ class ContextMenuPopupContainerTest {
     }
 
     @Test
-    fun `GIVEN LTR anchor with space on right and below WHEN calculateMenuPosition THEN menu opens to right and below`() {
+    fun `GIVEN LTR anchor with space on right WHEN calculateMenuPosition THEN menu opens to right and vertically centered on anchor`() {
         val pos =
             calculateMenuPosition(
                 anchor = PointF(350f, 350f),
@@ -45,11 +45,11 @@ class ContextMenuPopupContainerTest {
             )
 
         assertEquals(362, pos.x)
-        assertEquals(350, pos.y)
+        assertEquals(150, pos.y)
     }
 
     @Test
-    fun `GIVEN LTR anchor near right edge WHEN calculateMenuPosition THEN menu flips to left of anchor`() {
+    fun `GIVEN LTR anchor near right edge WHEN calculateMenuPosition THEN menu flips to left and stays vertically centered`() {
         val pos =
             calculateMenuPosition(
                 anchor = PointF(550f, 350f),
@@ -61,14 +61,14 @@ class ContextMenuPopupContainerTest {
             )
 
         assertEquals(550 - 12 - 252, pos.x)
-        assertEquals(350, pos.y)
+        assertEquals(150, pos.y)
     }
 
     @Test
-    fun `GIVEN anchor near bottom edge WHEN calculateMenuPosition THEN menu flips above anchor`() {
+    fun `GIVEN anchor in lower third of screen WHEN calculateMenuPosition THEN menu stays vertically centered`() {
         val pos =
             calculateMenuPosition(
-                anchor = PointF(350f, 700f),
+                anchor = PointF(350f, 650f),
                 safeBounds = wideBounds,
                 menuWidth = 252,
                 menuHeight = 400,
@@ -77,11 +77,43 @@ class ContextMenuPopupContainerTest {
             )
 
         assertEquals(362, pos.x)
-        assertEquals(300, pos.y)
+        assertEquals(450, pos.y)
     }
 
     @Test
-    fun `GIVEN narrow screen and center anchor WHEN calculateMenuPosition THEN menu clamps within safe bounds`() {
+    fun `GIVEN anchor near bottom edge WHEN calculateMenuPosition THEN menu clamps to bottom of safe bounds`() {
+        val pos =
+            calculateMenuPosition(
+                anchor = PointF(350f, 820f),
+                safeBounds = wideBounds,
+                menuWidth = 252,
+                menuHeight = 400,
+                horizontalOffset = 12,
+                isRtl = false,
+            )
+
+        assertEquals(362, pos.x)
+        assertEquals(500, pos.y)
+    }
+
+    @Test
+    fun `GIVEN anchor near top edge WHEN calculateMenuPosition THEN menu clamps to top of safe bounds`() {
+        val pos =
+            calculateMenuPosition(
+                anchor = PointF(350f, 100f),
+                safeBounds = wideBounds,
+                menuWidth = 252,
+                menuHeight = 400,
+                horizontalOffset = 12,
+                isRtl = false,
+            )
+
+        assertEquals(362, pos.x)
+        assertEquals(50, pos.y)
+    }
+
+    @Test
+    fun `GIVEN narrow screen and center anchor WHEN calculateMenuPosition THEN menu clamps horizontally and centers vertically`() {
         val pos =
             calculateMenuPosition(
                 anchor = PointF(150f, 410f),
@@ -93,11 +125,11 @@ class ContextMenuPopupContainerTest {
             )
 
         assertEquals(378 - 252, pos.x)
-        assertEquals(780 - 400, pos.y)
+        assertEquals(210, pos.y)
     }
 
     @Test
-    fun `GIVEN RTL layout with space on left WHEN calculateMenuPosition THEN menu opens to left of anchor`() {
+    fun `GIVEN RTL layout with space on left WHEN calculateMenuPosition THEN menu opens to left and vertically centered on anchor`() {
         val pos =
             calculateMenuPosition(
                 anchor = PointF(350f, 350f),
@@ -109,6 +141,6 @@ class ContextMenuPopupContainerTest {
             )
 
         assertEquals(350 - 12 - 252, pos.x)
-        assertEquals(350, pos.y)
+        assertEquals(150, pos.y)
     }
 }

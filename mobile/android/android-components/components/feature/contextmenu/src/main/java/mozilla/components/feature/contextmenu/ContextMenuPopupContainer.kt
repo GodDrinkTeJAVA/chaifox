@@ -26,8 +26,8 @@ internal data class MenuPosition(
 )
 
 /**
- * Calculates the top-left coordinates for a floating context menu positioned next to [anchor] while staying within
- * [safeBounds]. When [anchor] is null, the menu is centered inside [safeBounds].
+ * Calculates the top-left coordinates for a floating context menu positioned next to [anchor] and vertically centered
+ * on it while staying within [safeBounds]. When [anchor] is null, the menu is centered inside [safeBounds].
  */
 internal fun calculateMenuPosition(
     anchor: PointF?,
@@ -80,15 +80,7 @@ internal fun calculateMenuPosition(
             }
         }
 
-    val fitsBelow = touchY >= safeTop && touchY + menuHeight <= safeBottom
-    val fitsAbove = touchY - menuHeight >= safeTop && touchY <= safeBottom
-
-    val y =
-        when {
-            fitsBelow -> touchY
-            fitsAbove -> touchY - menuHeight
-            else -> touchY.coerceIn(safeTop, maxTop)
-        }
+    val y = (touchY - menuHeight / 2).coerceIn(safeTop, maxTop)
 
     return MenuPosition(x, y)
 }
