@@ -10,6 +10,7 @@
 #include "jsapi.h"
 #include "mozIThirdPartyUtil.h"
 #include "mozilla/BasePrincipal.h"
+#include "mozilla/PermissionDelegateHandler.h"
 #include "mozilla/Services.h"
 #include "mozilla/StaticPrefs_gfx.h"
 #include "mozilla/StaticPrefs_privacy.h"
@@ -23,6 +24,7 @@
 #include "mozilla/dom/WindowGlobalParent.h"
 #include "mozilla/dom/WorkerCommon.h"
 #include "mozilla/dom/WorkerPrivate.h"
+#include "mozilla/dom/WorkerRef.h"
 #include "mozilla/dom/WorkerRunnable.h"
 #include "mozilla/gfx/Matrix.h"
 #include "mozilla/gfx/gfxVars.h"
@@ -67,6 +69,72 @@ static bool IsUnrestrictedPrincipal(nsIPrincipal* aPrincipal) {
 
 namespace mozilla::CanvasUtils {
 
+// Fallback for contexts without a document, such as shared and service
+// workers, where there is no top-level document to delegate to.
+static uint32_t GetCanvasExtractDataPermissionForPrincipal(
+    nsIPrincipal* aPrincipal) {
+  MOZ_ASSERT(NS_IsMainThread());
+  if (!aPrincipal) {
+    return nsIPermissionManager::UNKNOWN_ACTION;
+  }
+
+  nsresult rv;
+  nsCOMPtr<nsIPermissionManager> permissionManager =
+      do_GetService(NS_PERMISSIONMANAGER_CONTRACTID, &rv);
+  NS_ENSURE_SUCCESS(rv, nsIPermissionManager::UNKNOWN_ACTION);
+
+  uint32_t permission;
+  rv = permissionManager->TestExactPermissionFromPrincipal(
+      aPrincipal, PERMISSION_CANVAS_EXTRACT_DATA, &permission);
+  NS_ENSURE_SUCCESS(rv, nsIPermissionManager::UNKNOWN_ACTION);
+
+  return permission;
+}
+
+// A document without a window, such as one from DOMImplementation or
+// DOMParser, is checked as part of the window that created it.
+static dom::Document* GetDocumentForExtractionChecks(dom::Document* aDocument) {
+  if (aDocument->GetInnerWindow()) {
+    return aDocument;
+  }
+  nsIGlobalObject* global = aDocument->GetScopeObject();
+  nsPIDOMWindowInner* window = global ? global->GetAsInnerWindow() : nullptr;
+  dom::Document* windowDocument = window ? window->GetExtantDoc() : nullptr;
+  return windowDocument ? windowDocument : aDocument;
+}
+
+uint32_t GetCanvasExtractDataPermission(dom::Document* aDocument) {
+  MOZ_ASSERT(NS_IsMainThread());
+  if (!aDocument) {
+    return nsIPermissionManager::UNKNOWN_ACTION;
+  }
+
+  PermissionDelegateHandler* handler =
+      GetDocumentForExtractionChecks(aDocument)->GetPermissionDelegateHandler();
+  if (NS_WARN_IF(!handler)) {
+    return nsIPermissionManager::UNKNOWN_ACTION;
+  }
+
+  // Exact host, so that only a grant shown in the site identity panel for the
+  // top-level document applies.
+  uint32_t permission = nsIPermissionManager::UNKNOWN_ACTION;
+  nsresult rv =
+      handler->GetPermission(PERMISSION_CANVAS_EXTRACT_DATA, &permission, true);
+  NS_ENSURE_SUCCESS(rv, nsIPermissionManager::UNKNOWN_ACTION);
+  return permission;
+}
+
+static dom::Document* GetOffscreenCanvasDocumentOnMainThread(
+    dom::OffscreenCanvas* aOffscreenCanvas) {
+  MOZ_ASSERT(NS_IsMainThread());
+  nsCOMPtr<nsIGlobalObject> global = aOffscreenCanvas->GetRelevantGlobal();
+  if (!global) {
+    return nullptr;
+  }
+  nsPIDOMWindowInner* window = global->GetAsInnerWindow();
+  return window ? window->GetExtantDoc() : nullptr;
+}
+
 class OffscreenCanvasPermissionRunnable final
     : public dom::WorkerMainThreadRunnable {
  public:
@@ -82,7 +150,13 @@ class OffscreenCanvasPermissionRunnable final
   bool MainThreadRun() override {
     AssertIsOnMainThread();
 
-    mResult = GetCanvasExtractDataPermission(mPrincipal);
+    nsPIDOMWindowInner* ancestor =
+        mWorkerRef ? mWorkerRef->Private()->GetAncestorWindow() : nullptr;
+    if (dom::Document* doc = ancestor ? ancestor->GetExtantDoc() : nullptr) {
+      mResult = GetCanvasExtractDataPermission(doc);
+    } else {
+      mResult = GetCanvasExtractDataPermissionForPrincipal(mPrincipal);
+    }
     return true;
   }
 
@@ -93,28 +167,20 @@ class OffscreenCanvasPermissionRunnable final
   uint32_t mResult = nsIPermissionManager::UNKNOWN_ACTION;
 };
 
-uint32_t GetCanvasExtractDataPermission(nsIPrincipal* aPrincipal) {
-  if (!aPrincipal) {
+uint32_t GetCanvasExtractDataPermission(dom::OffscreenCanvas* aOffscreenCanvas,
+                                        nsIPrincipal* aPrincipal) {
+  if (!aOffscreenCanvas) {
     return nsIPermissionManager::UNKNOWN_ACTION;
   }
 
-  if (IsUnrestrictedPrincipal(aPrincipal)) {
-    return true;
-  }
-
   if (NS_IsMainThread()) {
-    nsresult rv;
-    nsCOMPtr<nsIPermissionManager> permissionManager =
-        do_GetService(NS_PERMISSIONMANAGER_CONTRACTID, &rv);
-    NS_ENSURE_SUCCESS(rv, nsIPermissionManager::UNKNOWN_ACTION);
-
-    uint32_t permission;
-    rv = permissionManager->TestPermissionFromPrincipal(
-        aPrincipal, PERMISSION_CANVAS_EXTRACT_DATA, &permission);
-    NS_ENSURE_SUCCESS(rv, nsIPermissionManager::UNKNOWN_ACTION);
-
-    return permission;
+    if (dom::Document* doc =
+            GetOffscreenCanvasDocumentOnMainThread(aOffscreenCanvas)) {
+      return GetCanvasExtractDataPermission(doc);
+    }
+    return GetCanvasExtractDataPermissionForPrincipal(aPrincipal);
   }
+
   if (auto* workerPrivate = dom::GetCurrentThreadWorkerPrivate()) {
     RefPtr<OffscreenCanvasPermissionRunnable> runnable =
         new OffscreenCanvasPermissionRunnable(workerPrivate, aPrincipal);
@@ -176,6 +242,7 @@ bool IsImageExtractionAllowed_impl(
     bool aCanvasExtractionFromThirdPartiesIsBlocked, JSContext* aCx,
     nsIPrincipal* aPrincipal,
     const std::function<bool()>& aGetIsThirdPartyWindow,
+    const std::function<uint32_t()>& aGetPermission,
     const std::function<void(const nsAutoString&)>& aReportToConsole,
     const std::function<void(bool)>& aTryPrompt) {
   /*
@@ -199,12 +266,12 @@ bool IsImageExtractionAllowed_impl(
    *    That's fine as a concept, but it might be a little confusing, so we
    *    still want to show the permission icon in the address bar, but never
    *    the permission doorhanger.
-   * 2) When CanvasExtractionFromThirdPartiesIsBlocked=false - we will prompt
-   *    the user for permission _for the frame_ (maybe with the doorhanger,
-   *    maybe not).  The prompt shows the frame's origin, but it's easy to
-   *    mistake that for the origin of the top-level page and grant it when you
-   *    don't mean to.  This combination isn't likely to be used by anyone
-   *    except those opting in, so that's alright.
+   * 2) When CanvasExtractionFromThirdPartiesIsBlocked=false - a third-party
+   *    frame uses the permission of the top-level document, which is
+   *    delegated to every frame, and prompts for the top-level origin (maybe
+   *    with the doorhanger, maybe not). Granting it lets every frame in the
+   *    tab extract canvas data. This combination isn't likely to be used by
+   *    anyone except those opting in, so that's alright.
    */
 
   if (!aCanvasImageExtractionPrompt &&
@@ -258,8 +325,8 @@ bool IsImageExtractionAllowed_impl(
   // Check a site's permission
 
   // If the user has previously granted or not granted permission, we can return
-  // immediately. Load Permission Manager service.
-  uint64_t permission = GetCanvasExtractDataPermission(aPrincipal);
+  // immediately. The permission is delegated from the top-level document.
+  uint32_t permission = aGetPermission();
   switch (permission) {
     case nsIPermissionManager::ALLOW_ACTION:
       return true;
@@ -304,19 +371,40 @@ bool IsImageExtractionAllowed_impl(
   return false;
 }
 
+// The parent process resolves the window id to the principal the prompt is
+// for, so that content does not choose the origin a grant is stored for.
+static void SendCanvasPermissionPrompt(nsPIDOMWindowInner* aWindow,
+                                       bool aHidePermissionDoorhanger) {
+  MOZ_ASSERT(NS_IsMainThread());
+  if (!aWindow) {
+    return;
+  }
+
+  dom::WindowContext* wc = aWindow->GetWindowContext();
+  NS_ENSURE_TRUE_VOID(wc);
+
+  RefPtr<dom::BrowserChild> browserChild = dom::BrowserChild::GetFrom(aWindow);
+  NS_ENSURE_TRUE_VOID(browserChild);
+
+  browserChild->SendShowCanvasPermissionPrompt(wc->InnerWindowId(),
+                                               aHidePermissionDoorhanger);
+}
+
 bool IsImageExtractionAllowed(dom::Document* aDocument, JSContext* aCx,
                               nsIPrincipal* aPrincipal) {
   if (NS_WARN_IF(!aDocument)) {
     return false;
   }
 
-  bool canvasImageExtractionPrompt = aDocument->ShouldResistFingerprinting(
+  RefPtr<dom::Document> document = GetDocumentForExtractionChecks(aDocument);
+
+  bool canvasImageExtractionPrompt = document->ShouldResistFingerprinting(
       RFPTarget::CanvasImageExtractionPrompt);
   bool canvasExtractionBeforeUserInputIsBlocked =
-      aDocument->ShouldResistFingerprinting(
+      document->ShouldResistFingerprinting(
           RFPTarget::CanvasExtractionBeforeUserInputIsBlocked);
   bool canvasExtractionFromThirdPartiesIsBlocked =
-      aDocument->ShouldResistFingerprinting(
+      document->ShouldResistFingerprinting(
           RFPTarget::CanvasExtractionFromThirdPartiesIsBlocked);
 
   // This part is duplicate but it helps us return faster
@@ -328,27 +416,21 @@ bool IsImageExtractionAllowed(dom::Document* aDocument, JSContext* aCx,
   }
 
   auto getIsThirdPartyWindow = [&]() {
-    return aDocument->GetWindowContext()
-               ? aDocument->GetWindowContext()->GetIsThirdPartyWindow()
+    return document->GetWindowContext()
+               ? document->GetWindowContext()->GetIsThirdPartyWindow()
                : false;
   };
 
   auto reportToConsole = [&](const nsAutoString& message) {
     nsContentUtils::ReportToConsoleNonLocalized(
-        message, nsIScriptError::warningFlag, "Security"_ns, aDocument);
+        message, nsIScriptError::warningFlag, "Security"_ns, document);
+  };
+
+  auto getPermission = [&]() {
+    return GetCanvasExtractDataPermission(document);
   };
 
   auto prompt = [&](bool hidePermissionDoorhanger) {
-    if (!aPrincipal) {
-      return;
-    }
-
-    nsAutoCString origin;
-    nsresult rv = aPrincipal->GetOrigin(origin);
-    if (NS_FAILED(rv)) {
-      return;
-    }
-
     if (!XRE_IsContentProcess()) {
       MOZ_ASSERT_UNREACHABLE(
           "Who's calling this from the parent process without a chrome window "
@@ -356,18 +438,14 @@ bool IsImageExtractionAllowed(dom::Document* aDocument, JSContext* aCx,
       return;
     }
 
-    nsPIDOMWindowOuter* win = aDocument->GetWindow();
-    if (RefPtr<dom::BrowserChild> browserChild =
-            dom::BrowserChild::GetFrom(win)) {
-      browserChild->SendShowCanvasPermissionPrompt(std::move(origin),
-                                                   hidePermissionDoorhanger);
-    }
+    SendCanvasPermissionPrompt(document->GetInnerWindow(),
+                               hidePermissionDoorhanger);
   };
 
   return IsImageExtractionAllowed_impl(
       canvasImageExtractionPrompt, canvasExtractionBeforeUserInputIsBlocked,
       canvasExtractionFromThirdPartiesIsBlocked, aCx, aPrincipal,
-      getIsThirdPartyWindow, reportToConsole, prompt);
+      getIsThirdPartyWindow, getPermission, reportToConsole, prompt);
 }
 
 ImageExtraction ImageExtractionResult(dom::HTMLCanvasElement* aCanvasElement,
@@ -377,20 +455,21 @@ ImageExtraction ImageExtractionResult(dom::HTMLCanvasElement* aCanvasElement,
     return ImageExtraction::Unrestricted;
   }
 
-  nsCOMPtr<dom::Document> ownerDoc = aCanvasElement->OwnerDoc();
+  nsCOMPtr<dom::Document> ownerDoc =
+      GetDocumentForExtractionChecks(aCanvasElement->OwnerDoc());
   if (!IsImageExtractionAllowed(ownerDoc, aCx, aPrincipal)) {
     return ImageExtraction::Placeholder;
   }
 
   if (ownerDoc->ShouldResistFingerprinting(
           RFPTarget::EfficientCanvasRandomization) &&
-      GetCanvasExtractDataPermission(aPrincipal) !=
+      GetCanvasExtractDataPermission(ownerDoc) !=
           nsIPermissionManager::ALLOW_ACTION) {
     return ImageExtraction::EfficientRandomize;
   }
 
   if (ownerDoc->ShouldResistFingerprinting(RFPTarget::CanvasRandomization) &&
-      GetCanvasExtractDataPermission(aPrincipal) !=
+      GetCanvasExtractDataPermission(ownerDoc) !=
           nsIPermissionManager::ALLOW_ACTION) {
     return ImageExtraction::Randomize;
   }
@@ -454,17 +533,13 @@ bool IsImageExtractionAllowed(dom::OffscreenCanvas* aOffscreenCanvas,
         message, nsIScriptError::warningFlag, "Security"_ns, *winId);
   };
 
-  nsAutoCString origin;
-  if (!aPrincipal || NS_FAILED(aPrincipal->GetOrigin(origin))) {
-    origin = ""_ns;
-  }
-
   RefPtr<dom::OffscreenCanvas> canvasRef = aOffscreenCanvas;
-  auto prompt = [=](bool hidePermissionDoorhanger) {
-    if (origin.IsEmpty()) {
-      return;
-    }
+  nsCOMPtr<nsIPrincipal> principal = aPrincipal;
+  auto getPermission = [=]() {
+    return GetCanvasExtractDataPermission(canvasRef, principal);
+  };
 
+  auto prompt = [=](bool hidePermissionDoorhanger) {
     if (!XRE_IsContentProcess()) {
       MOZ_ASSERT_UNREACHABLE(
           "Who's calling this from the parent process without a chrome "
@@ -477,25 +552,16 @@ bool IsImageExtractionAllowed(dom::OffscreenCanvas* aOffscreenCanvas,
       nsCOMPtr<nsIGlobalObject> global = canvasRef->GetRelevantGlobal();
       NS_ENSURE_TRUE_VOID(global);
 
-      RefPtr<nsPIDOMWindowInner> window = global->GetAsInnerWindow();
-      NS_ENSURE_TRUE_VOID(window);
-
-      RefPtr<dom::BrowserChild> browserChild =
-          dom::BrowserChild::GetFrom(window);
-      NS_ENSURE_TRUE_VOID(browserChild);
-
-      browserChild->SendShowCanvasPermissionPrompt(origin,
-                                                   hidePermissionDoorhanger);
+      SendCanvasPermissionPrompt(global->GetAsInnerWindow(),
+                                 hidePermissionDoorhanger);
       return;
     }
 
     class OffscreenCanvasPromptRunnable
         : public dom::WorkerProxyToMainThreadRunnable {
      public:
-      explicit OffscreenCanvasPromptRunnable(const nsCString& aOrigin,
-                                             bool aHidePermissionDoorhanger)
-          : mOrigin(aOrigin),
-            mHidePermissionDoorhanger(aHidePermissionDoorhanger) {}
+      explicit OffscreenCanvasPromptRunnable(bool aHidePermissionDoorhanger)
+          : mHidePermissionDoorhanger(aHidePermissionDoorhanger) {}
 
       // Runnables don't support MOZ_CAN_RUN_SCRIPT, bug 1535398
       MOZ_CAN_RUN_SCRIPT_BOUNDARY void RunOnMainThread(
@@ -503,11 +569,8 @@ bool IsImageExtractionAllowed(dom::OffscreenCanvas* aOffscreenCanvas,
         MOZ_ASSERT(aWorkerPrivate);
         AssertIsOnMainThread();
 
-        RefPtr<nsPIDOMWindowInner> inner = aWorkerPrivate->GetAncestorWindow();
-        RefPtr<dom::BrowserChild> win = dom::BrowserChild::GetFrom(inner);
-        NS_ENSURE_TRUE_VOID(win);
-
-        win->SendShowCanvasPermissionPrompt(mOrigin, mHidePermissionDoorhanger);
+        SendCanvasPermissionPrompt(aWorkerPrivate->GetAncestorWindow(),
+                                   mHidePermissionDoorhanger);
       }
 
       void RunBackOnWorkerThreadForCleanup(
@@ -516,13 +579,12 @@ bool IsImageExtractionAllowed(dom::OffscreenCanvas* aOffscreenCanvas,
         aWorkerPrivate->AssertIsOnWorkerThread();
       }
 
-      nsCString mOrigin;
       bool mHidePermissionDoorhanger;
     };
 
     if (auto* workerPrivate = dom::GetCurrentThreadWorkerPrivate()) {
       RefPtr<OffscreenCanvasPromptRunnable> runnable =
-          new OffscreenCanvasPromptRunnable(origin, hidePermissionDoorhanger);
+          new OffscreenCanvasPromptRunnable(hidePermissionDoorhanger);
       runnable->Dispatch(workerPrivate);
       return;
     }
@@ -531,7 +593,7 @@ bool IsImageExtractionAllowed(dom::OffscreenCanvas* aOffscreenCanvas,
   return IsImageExtractionAllowed_impl(
       canvasImageExtractionPrompt, canvasExtractionBeforeUserInputIsBlocked,
       canvasExtractionFromThirdPartiesIsBlocked, aCx, aPrincipal,
-      getIsThirdPartyWindow, reportToConsole, prompt);
+      getIsThirdPartyWindow, getPermission, reportToConsole, prompt);
 }
 
 ImageExtraction ImageExtractionResult(dom::OffscreenCanvas* aOffscreenCanvas,
@@ -545,7 +607,7 @@ ImageExtraction ImageExtractionResult(dom::OffscreenCanvas* aOffscreenCanvas,
     return ImageExtraction::Placeholder;
   }
 
-  if (GetCanvasExtractDataPermission(aPrincipal) ==
+  if (GetCanvasExtractDataPermission(aOffscreenCanvas, aPrincipal) ==
       nsIPermissionManager::ALLOW_ACTION) {
     return ImageExtraction::Unrestricted;
   }
