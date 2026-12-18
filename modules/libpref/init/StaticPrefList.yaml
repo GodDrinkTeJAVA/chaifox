@@ -3036,6 +3036,21 @@
   value: true
   mirror: always
 
+# Whether paint-timed entries (first-contentful-paint, largest-contentful-paint,
+# container) record a presentation time and are only queued once their frame
+# has been composited.
+- name: dom.performance.presentation_time.enabled
+  type: bool
+  value: @IS_NIGHTLY_BUILD@
+  mirror: always
+
+# How long paint-timed entries wait for presentation feedback before they are
+# queued without a presentation time, in milliseconds.
+- name: dom.performance.presentation_time.feedback_timeout_ms
+  type: uint32_t
+  value: 1000
+  mirror: always
+
 # Whether performance.GetEntries* will contain an entry for the active document
 - name: dom.enable_performance_navigation_timing
   type: bool
@@ -19080,15 +19095,6 @@
   value: false
   mirror: always
 
-# Lower the priority of network loads for resources on the tracking protection
-# list.  Note that this requires the
-# privacy.trackingprotection.annotate_channels pref to be on in order to have
-# any effect.
-- name: privacy.trackingprotection.lower_network_priority
-  type: bool
-  value: false
-  mirror: always
-
 # A subset of Resist Fingerprinting protections focused specifically on timers.
 # This affects the Animation API, the performance APIs, Date.getTime,
 # Event.timestamp, File.lastModified, audioContext.currentTime,
@@ -20916,33 +20922,6 @@
 - name: ui.menu.incremental_search.timeout
   type: uint32_t
   value: 1000
-  mirror: always
-
-# If true, popups are attached to their native parent window (and move with it)
-# and can't overlap the OS chrome. Otherwise they are topmost.
-# NOTE(emilio): Comments below might not be accurate anymore.
-- name: ui.panel.default_level_parent
-  type: RelaxedAtomicBool
-#if defined(XP_WIN) || defined(XP_MACOSX)
-  # See bug 448927, on topmost panel, some IMEs are not usable on Windows.
-  # See bug 404131, topmost <panel> element wins to Dashboard on MacOSX.
-  value: true
-#else
-  # Setting default_level_parent to true makes the default level for popup
-  # windows "top" instead of "parent".  On GTK2 platform, this is implemented
-  # with override-redirect windows which is the normal way to implement
-  # temporary popup windows.  Setting this to false would make the default
-  # level "parent" which is implemented with managed windows. A problem with
-  # using managed windows is that metacity sometimes deactivates the parent
-  # window when the managed popup is shown, see bug 526941.
-  #
-  # TODO(emilio): Re-evaluate this default, the comment above is no longer
-  # true since bug 552982 (where we started looking at mNoAutohide rather than
-  # popup level to make the override-redirect vs. managed window distinction).
-  #
-  # The Android default was copied from GTK in bug 568700.
-  value: false
-#endif
   mirror: always
 
 # If true, all popups won't hide automatically on blur

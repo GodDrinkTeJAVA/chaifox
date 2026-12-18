@@ -2422,7 +2422,7 @@ pref("sidebar.updatedBookmarks.enabled", true);
 #else
 pref("sidebar.updatedBookmarks.enabled", false);
 #endif
-pref("sidebar.openTabsPanel.enabled", false);
+pref("sidebar.openTabsPanel.enabled", true);
 pref("sidebar.openTabsPanel.collapsedWindows", "{}");
 pref("sidebar.openTabsPanel.sortOption", "tabStripOrder");
 pref("sidebar.openTabsPanel.hoverPreview.enabled", true);
@@ -2490,7 +2490,10 @@ pref("browser.smartwindow.enabled", false);
 pref("browser.smartwindow.actionsToolbar.actionCount", 6);
 pref("browser.smartwindow.actionsToolbar.autoSuggest", true);
 pref("browser.smartwindow.actionsToolbar.continueChat", true);
+pref("browser.smartwindow.actionsToolbar.disabledActions", "");
 pref("browser.smartwindow.actionsToolbar.enabled", false);
+pref("browser.smartwindow.actionsToolbar.experimental", true);
+pref("browser.smartwindow.actionsToolbar.localActions", true);
 pref("browser.smartwindow.actionsToolbar.logLevel", "Error");
 pref("browser.smartwindow.actionsToolbar.metadataListLength", 3);
 pref("browser.smartwindow.actionsToolbar.metadataTextLength", 300);
@@ -3779,6 +3782,9 @@ pref("devtools.popup.disable_autohide", false);
 
 // Enable the in-progress devtools settings redesign/rewrite
 pref("devtools.settings.redesign-enabled", false);
+
+// Set to true to bypass the onboarding page shown when manually loading about:devtools-toolbox URLs
+pref("devtools.allow-about-toolbox-url", false);
 
 // FirstStartup service time-out in ms
 pref("first-startup.timeout", 30000);

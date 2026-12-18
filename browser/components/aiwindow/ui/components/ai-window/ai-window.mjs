@@ -74,6 +74,12 @@ const lazy = XPCOMUtils.declareLazy({
     "moz-src:///browser/components/aiwindow/ui/modules/DigestActivity.sys.mjs",
   DigestManager:
     "moz-src:///browser/components/aiwindow/models/memories/digests/DigestManager.sys.mjs",
+  fillStarterSlots:
+    "moz-src:///browser/components/aiwindow/ui/modules/StarterSlots.sys.mjs",
+  STARTER_LAYOUTS:
+    "moz-src:///browser/components/aiwindow/ui/modules/StarterSlots.sys.mjs",
+  STARTER_SOURCE:
+    "moz-src:///browser/components/aiwindow/ui/modules/StarterSlots.sys.mjs",
   JourneyManager:
     "moz-src:///browser/components/aiwindow/models/memories/journeys/JourneyManager.sys.mjs",
   MemoriesManager:
@@ -132,6 +138,7 @@ const lazy = XPCOMUtils.declareLazy({
  * @import { SmartbarAction } from "chrome://browser/content/aiwindow/components/input-cta.mjs"
  * @import { TabGroupColor } from "chrome://browser/content/tabbrowser/tabgroup.mjs"
  * @import { ReplyTextUpdateInfo } from "../../modules/ChatConversation.sys.mjs"
+ * @import { StarterLayout, StarterSources } from "moz-src:///browser/components/aiwindow/ui/modules/StarterSlots.sys.mjs"
  */
 
 /**
@@ -1439,19 +1446,37 @@ export class AIWindow extends MozLitElement {
    */
   async loadStarterPrompts(clear, selectedTab) {
     const currentUrl = selectedTab.linkedBrowser.currentURI.spec ?? "";
+    const conversation = this.#conversation;
 
     const startersAlreadyLoading =
-      this.#conversation &&
-      !this.#conversation.messageCount &&
-      this.#conversation.transientStarterUrl === currentUrl;
+      conversation &&
+      !conversation.messageCount &&
+      conversation.transientStarterUrl === currentUrl;
     if (startersAlreadyLoading) {
       return;
     }
 
-    if (this.#conversation && !this.#conversation.messageCount) {
-      this.#conversation.transientStarterUrl = currentUrl;
+    if (conversation && !conversation.messageCount) {
+      conversation.transientStarterUrl = currentUrl;
     }
+    // Kept meanwhile, so switching back to the tab shows them right away.
+    const cachedStarters = conversation?.transientStarters;
 
+    try {
+      await this.#loadStarterSlots(clear, selectedTab);
+    } finally {
+      // Retry on the next tab switch or navigation if nothing rendered.
+      if (
+        conversation &&
+        conversation.transientStarters === cachedStarters &&
+        conversation.transientStarterUrl === currentUrl
+      ) {
+        conversation.transientStarterUrl = null;
+      }
+    }
+  }
+
+  async #loadStarterSlots(clear, selectedTab) {
     await this.#smartbarReadyPromise;
     this.#smartbarReadyPromise = null;
 
@@ -1480,7 +1505,12 @@ export class AIWindow extends MozLitElement {
       this.#renderStarterPrompts([], false);
     }
 
-    let starters = [];
+    const layout =
+      this.mode === MODE.SIDEBAR
+        ? lazy.STARTER_LAYOUTS.sidebar
+        : lazy.STARTER_LAYOUTS.fullpage;
+    const sources = {};
+    let digestStarters = [];
     try {
       const gBrowser = window.browsingContext?.topChromeWindow.gBrowser;
       const tabCount = gBrowser?.tabs.length || 0;
@@ -1523,12 +1553,12 @@ export class AIWindow extends MozLitElement {
                 "[Prompts] Failed to generate sidebar starters:",
                 e
               );
-              return null;
+              return [];
             });
         }
       }
 
-      starters = await this.ownerDocument.l10n
+      const staticStarters = await this.ownerDocument.l10n
         .formatValues(newTabStarterIds.map(({ l10nId }) => ({ id: l10nId })))
         .then(texts =>
           texts.map((text, i) => ({ text, type: newTabStarterIds[i].type }))
@@ -1537,12 +1567,13 @@ export class AIWindow extends MozLitElement {
           lazy.log.error("[Prompts] Failed to load initial starters:", e);
           return [];
         });
+      sources[lazy.STARTER_SOURCE.STATIC] = { items: staticStarters };
 
       if (this.mode === MODE.SIDEBAR && gBrowser) {
         if (sidebarStartersPromise) {
           sidebarStarters = await sidebarStartersPromise;
 
-          if (sidebarStarters) {
+          if (sidebarStarters?.length) {
             this.#sidebarStarterCache.delete(startersKey);
             if (
               this.#sidebarStarterCache.size >= MAX_SIDEBAR_STARTER_CACHE_KEYS
@@ -1560,13 +1591,11 @@ export class AIWindow extends MozLitElement {
           return;
         }
 
-        if (sidebarStarters?.length) {
-          starters = sidebarStarters;
-        }
+        sources[lazy.STARTER_SOURCE.SIDEBAR_LLM] = { items: sidebarStarters };
       }
 
       // Digest prompts and menu should always show before conversation starters
-      starters = [...(await this.#getDigestStarters()), ...starters];
+      digestStarters = await this.#getDigestStarters();
     } catch (e) {
       lazy.log.error("[Prompts] Failed to load initial starters:", e);
     }
@@ -1575,8 +1604,7 @@ export class AIWindow extends MozLitElement {
       this.#starterPromptsAbortController = null;
     }
     if (!abortController.signal.aborted) {
-      this.#conversation.transientStarters = starters;
-      this.#renderStarterPrompts(starters);
+      this.#renderStarterSlots(layout, sources, digestStarters);
     }
   }
 
@@ -1629,6 +1657,22 @@ export class AIWindow extends MozLitElement {
       clearTimeout(loadingTimer);
       this.resumeCardsLoading = false;
     }
+  }
+
+  /**
+   * Placeholders are never cached or recorded.
+   *
+   * @param {StarterLayout} layout
+   * @param {StarterSources} sources
+   * @param {object[]} [digestStarters] - Shown before the slots.
+   */
+  #renderStarterSlots(layout, sources, digestStarters = []) {
+    const { starters, settled } = lazy.fillStarterSlots(layout, sources);
+    const shown = [...digestStarters, ...starters];
+    if (settled) {
+      this.#conversation.transientStarters = shown;
+    }
+    this.#renderStarterPrompts(shown, true, settled);
   }
 
   #hasValidHeadline({ content }) {
@@ -2384,7 +2428,7 @@ export class AIWindow extends MozLitElement {
 
   /**
    * Scrolls the chat to a user message it already has with this text from
-   * this page, as when the same Page Suggestions chat is picked again.
+   * this page, as when the same suggested chat is picked again.
    *
    * @param {string} text
    * @param {?URL} pageUrl
@@ -2600,11 +2644,13 @@ export class AIWindow extends MozLitElement {
     const { memory } = event.detail;
     lazy.ResumeActivity.dismissMemory(memory.id);
 
-    const remaining = this.#conversation.transientStarters.filter(
-      starter => starter.memory?.id !== memory.id
-    );
-    this.#conversation.transientStarters = remaining;
-    this.#renderStarterPrompts(remaining, true, false);
+    const keep = starter => starter.memory?.id !== memory.id;
+    // Nothing is cached until a load finishes.
+    if (this.#conversation.transientStarters) {
+      this.#conversation.transientStarters =
+        this.#conversation.transientStarters.filter(keep);
+    }
+    this.#renderStarterPrompts(this.#starters.filter(keep), true, false);
 
     this.#recordQuickPromptDismissed();
   };
