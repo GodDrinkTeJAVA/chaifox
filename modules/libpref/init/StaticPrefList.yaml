@@ -13259,6 +13259,13 @@
   mirror: always
 #endif
 
+# Put the system FFmpeg before the bundled ffvpx, in any case: for example
+# for decoders that ffvpx lacks, such as the V4L2 m2m ones.
+- name: media.prefer-ffmpeg
+  type: RelaxedAtomicBool
+  value: false
+  mirror: always
+
 # The codecs in the vendored ffmpeg copy are usually prefered to the other
 # codecs. This allows changing this policy for testing purposes.
 - name: media.prefer-non-ffvpx
@@ -15702,8 +15709,10 @@
   value: true
   mirror: always
 
-# Whether certain http header values should be censored out in logs.
-# Specifically filters out "authorization" and "proxy-authorization".
+# Whether HTTP header values carrying cookies or credentials should be
+# replaced by "******" in logs (MOZ_LOG and profiler markers).
+# Covers Cookie, Set-Cookie, Set-Cookie2, Authorization, Proxy-Authorization,
+# WWW-Authenticate and Proxy-Authenticate.
 - name: network.http.sanitize-headers-in-logs
   type: RelaxedAtomicBool
   value: true
