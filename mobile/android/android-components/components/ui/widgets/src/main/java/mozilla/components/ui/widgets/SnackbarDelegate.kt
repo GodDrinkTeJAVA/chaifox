@@ -21,10 +21,8 @@ interface SnackbarDelegate {
      * @param isError Whether the snackbar should be styled as an error.
      * @param action String resource to display for the action.
      * @param withDismissAction Whether to display a dismiss button.
-     * @param onClick Optional callback to be invoked when the snackbar itself is clicked.
      * @param listener callback to be invoked when the action is clicked.
      */
-    @Suppress("LongParameterList")
     fun show(
         snackBarParentView: View,
         text: Int,
@@ -34,7 +32,6 @@ interface SnackbarDelegate {
         isError: Boolean = false,
         action: Int = 0,
         withDismissAction: Boolean = false,
-        onClick: ((v: View) -> Unit)? = null,
         listener: ((v: View) -> Unit)? = null,
     )
 
@@ -49,11 +46,9 @@ interface SnackbarDelegate {
      * @param isError Whether the snackbar should be styled as an error.
      * @param action Text of the optional action. The [listener] must also be provided to show an action button.
      * @param withDismissAction Whether to display a dismiss button.
-     * @param onClick Optional callback to be invoked when the snackbar itself is clicked.
      * @param listener callback to be invoked when the action is clicked. An [action] must also be provided to show an
      *   action button.
      */
-    @Suppress("LongParameterList")
     fun show(
         snackBarParentView: View,
         text: String,
@@ -63,7 +58,6 @@ interface SnackbarDelegate {
         isError: Boolean = false,
         action: String? = null,
         withDismissAction: Boolean = false,
-        onClick: ((v: View) -> Unit)? = null,
         listener: ((v: View) -> Unit)? = null,
     )
 }
@@ -79,7 +73,6 @@ class DefaultSnackbarDelegate : SnackbarDelegate {
         isError: Boolean,
         action: String?,
         withDismissAction: Boolean,
-        onClick: ((v: View) -> Unit)?,
         listener: ((v: View) -> Unit)?,
     ) {
         val snackbar =
@@ -91,11 +84,6 @@ class DefaultSnackbarDelegate : SnackbarDelegate {
 
         if (action != null && listener != null) {
             snackbar.setAction(action) { view -> listener.invoke(view) }
-        } else if (onClick != null) {
-            snackbar.view.setOnClickListener { view ->
-                onClick.invoke(view)
-                snackbar.dismiss()
-            }
         }
 
         snackbar.show()
@@ -110,7 +98,6 @@ class DefaultSnackbarDelegate : SnackbarDelegate {
         isError: Boolean,
         action: Int,
         withDismissAction: Boolean,
-        onClick: ((v: View) -> Unit)?,
         listener: ((v: View) -> Unit)?,
     ) =
         show(
@@ -121,8 +108,6 @@ class DefaultSnackbarDelegate : SnackbarDelegate {
             duration = duration,
             isError = isError,
             action = if (action == 0) null else snackBarParentView.context.getString(action),
-            withDismissAction = withDismissAction,
-            onClick = onClick,
             listener = listener,
         )
 }

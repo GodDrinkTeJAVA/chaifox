@@ -23,6 +23,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.BottomSheetHandle
+import mozilla.components.compose.base.snackbar.Snackbar
 
 /**
  * The menu dialog bottom sheet.
@@ -72,7 +73,9 @@ fun MenuDialogBottomSheet(
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        ) {
+            Snackbar(snackbarData = it)
+        }
     }
 }
 

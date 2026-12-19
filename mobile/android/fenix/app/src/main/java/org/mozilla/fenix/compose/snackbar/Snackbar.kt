@@ -120,13 +120,6 @@ private constructor(
                                 },
                             )
                         }
-                    val onClick =
-                        snackbarState.onClick?.let { clickAction ->
-                            {
-                                clickAction()
-                                snackbar.dismiss()
-                            }
-                        }
 
                     contentView.setContent {
                         FirefoxTheme {
@@ -135,7 +128,6 @@ private constructor(
                                     snackbarState
                                         .copy(
                                             action = action,
-                                            onClick = onClick,
                                             onDismiss = {
                                                 snackbar.dismiss()
                                                 snackbarState.onDismiss()

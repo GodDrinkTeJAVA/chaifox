@@ -135,6 +135,6 @@ sealed class SnackbarTimeout(open val value: Long) {
 fun SnackbarVisuals.toSnackbarTimeout(): SnackbarTimeout =
     when {
         duration == SnackbarDuration.Short || duration == SnackbarDuration.Long ->
-            if (actionLabel != null || isClickable) SnackbarTimeout.Action else SnackbarTimeout.Default
+            if (actionLabel != null) SnackbarTimeout.Action else SnackbarTimeout.Default
         else -> SnackbarTimeout.Indefinite
     }

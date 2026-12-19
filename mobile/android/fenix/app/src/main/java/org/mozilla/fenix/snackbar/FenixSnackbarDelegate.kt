@@ -142,7 +142,6 @@ class FenixSnackbarDelegate(
         isError: Boolean,
         @StringRes action: Int,
         withDismissAction: Boolean,
-        onClick: ((v: View) -> Unit)?,
         listener: ((v: View) -> Unit)?,
     ) {
         val context = this@FenixSnackbarDelegate.context ?: snackBarParentView.context
@@ -155,7 +154,6 @@ class FenixSnackbarDelegate(
             isError = isError,
             action = if (action == 0) null else context.getString(action),
             withDismissAction = withDismissAction,
-            onClick = onClick,
             listener = listener,
         )
     }
@@ -169,7 +167,6 @@ class FenixSnackbarDelegate(
         isError: Boolean,
         action: String?,
         withDismissAction: Boolean,
-        onClick: ((v: View) -> Unit)?,
         listener: ((v: View) -> Unit)?,
     ) {
         val state =
@@ -182,7 +179,6 @@ class FenixSnackbarDelegate(
                 isError = isError,
                 actionText = action,
                 withDismissAction = withDismissAction,
-                onClick = onClick,
                 listener = listener,
             )
         val hostState = snackbarHostState
@@ -219,7 +215,6 @@ class FenixSnackbarDelegate(
     }
 
     @VisibleForTesting
-    @Suppress("LongParameterList")
     internal fun makeSnackbarState(
         snackBarParentView: View,
         text: String,
@@ -229,7 +224,6 @@ class FenixSnackbarDelegate(
         isError: Boolean,
         actionText: String?,
         withDismissAction: Boolean,
-        onClick: ((v: View) -> Unit)? = null,
         listener: ((v: View) -> Unit)?,
     ): SnackbarState {
         val action: Action? =
@@ -245,14 +239,6 @@ class FenixSnackbarDelegate(
             } else {
                 null
             }
-
-        val snackbarOnClick: (() -> Unit)? = onClick?.let {
-            {
-                if (snackbarHostState != null || snackBarParentView.isAttachedToWindow) {
-                    it.invoke(snackBarParentView)
-                }
-            }
-        }
 
         val subMessage = subText?.let {
             SnackbarState.SubMessage(
@@ -274,7 +260,6 @@ class FenixSnackbarDelegate(
             action = action,
             withDismissAction = withDismissAction,
             onDismiss = { dismiss() },
-            onClick = snackbarOnClick,
         )
     }
 }

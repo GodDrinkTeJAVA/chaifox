@@ -27,7 +27,6 @@ class ContextMenuSnackbarDelegate : SnackbarDelegate {
         isError: Boolean,
         @StringRes action: Int,
         withDismissAction: Boolean,
-        onClick: ((v: View) -> Unit)?,
         listener: ((v: View) -> Unit)?,
     ) =
         show(
@@ -42,7 +41,6 @@ class ContextMenuSnackbarDelegate : SnackbarDelegate {
                     else -> null
                 },
             withDismissAction = withDismissAction,
-            onClick = onClick,
             listener = listener,
         )
 
@@ -55,7 +53,6 @@ class ContextMenuSnackbarDelegate : SnackbarDelegate {
         isError: Boolean,
         action: String?,
         withDismissAction: Boolean,
-        onClick: ((v: View) -> Unit)?,
         listener: ((v: View) -> Unit)?,
     ) {
         val snackbarAction: Action? =
@@ -69,12 +66,6 @@ class ContextMenuSnackbarDelegate : SnackbarDelegate {
             } else {
                 null
             }
-
-        val snackbarOnClick: (() -> Unit)? = onClick?.let {
-            {
-                it.invoke(snackBarParentView)
-            }
-        }
 
         val subMessage = subText?.let {
             SnackbarState.SubMessage(
@@ -92,7 +83,6 @@ class ContextMenuSnackbarDelegate : SnackbarDelegate {
                         duration = SnackbarState.Duration.Preset.Short,
                         withDismissAction = withDismissAction,
                         action = snackbarAction,
-                        onClick = snackbarOnClick,
                     ),
             )
             .show()

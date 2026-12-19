@@ -152,10 +152,10 @@ data class ContextMenuCandidate(
                         snackBarParentView = snackBarParentView,
                         text = R.string.mozac_feature_contextmenu_snackbar_new_tab_opened,
                         duration = Snackbar.LENGTH_LONG,
-                        onClick = {
-                            tabsUseCases.selectTab(tab)
-                        },
-                    )
+                        action = R.string.mozac_feature_contextmenu_snackbar_action_switch,
+                    ) {
+                        tabsUseCases.selectTab(tab)
+                    }
                 },
             )
 
@@ -199,10 +199,10 @@ data class ContextMenuCandidate(
                         snackBarParentView = snackBarParentView,
                         text = R.string.mozac_feature_contextmenu_snackbar_new_private_tab_opened,
                         duration = Snackbar.LENGTH_LONG,
-                        onClick = {
-                            tabsUseCases.selectTab(tab)
-                        },
-                    )
+                        action = R.string.mozac_feature_contextmenu_snackbar_action_switch,
+                    ) {
+                        tabsUseCases.selectTab(tab)
+                    }
                 },
             )
 
@@ -361,10 +361,10 @@ data class ContextMenuCandidate(
                         snackBarParentView = snackBarParentView,
                         text = R.string.mozac_feature_contextmenu_snackbar_new_tab_opened,
                         duration = Snackbar.LENGTH_LONG,
-                        onClick = {
-                            tabsUseCases.selectTab(tab)
-                        },
-                    )
+                        action = R.string.mozac_feature_contextmenu_snackbar_action_switch,
+                    ) {
+                        tabsUseCases.selectTab(tab)
+                    }
                 },
             )
 
