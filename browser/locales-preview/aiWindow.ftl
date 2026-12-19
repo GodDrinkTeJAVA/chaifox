@@ -101,6 +101,37 @@ smartwindow-research-card-tabs-log =
 # address; keep it and the element (with its name) unchanged.
 smartwindow-research-card-tasks-note = This chat can’t change the report once it starts. To check on it, go to <a data-l10n-name="tasks">about:smartwindowtasks</a>.
 
+## Research on the Tasks page
+## The group of research reports on about:smartwindowtasks.
+
+# Heading for the group of research reports on the Tasks page.
+smartwindow-tasks-page-group-research = Research
+
+# Under an expanded research report, next to the icons of the pages it read.
+# This counts pages the research read, which can differ from the sources
+# listed in the finished report.
+# Variables:
+#   $count (number) - The number of pages the report read
+smartwindow-research-item-sources =
+    { $count ->
+        [one] { $count } page read
+       *[other] { $count } pages read
+    }
+
+# Same as smartwindow-research-item-sources, when some of the pages read were
+# the user's open tabs.
+# Variables:
+#   $count (number) - The number of pages the report read
+#   $tabCount (number) - How many of those pages were the user's tabs
+smartwindow-research-item-sources-with-tabs =
+    { $count ->
+        [one] { $count } page read · { $tabCount } from your tabs
+       *[other] { $count } pages read · { $tabCount } from your tabs
+    }
+
+# Button that opens a finished research report.
+smartwindow-research-item-open-report = Open report
+
 ## Smart Page generated pages
 
 # Shown above the title of a generated page that was created today.
@@ -252,6 +283,18 @@ ai-clarifying-question-close =
 smart-actions-toolbar =
     .aria-label = Suggestions
 
+## Whether suggestions show above the webpage, chosen from their options
+## menu, the toolbar context menu and View > Toolbars.
+
+smart-actions-visibility =
+    .label = Show Suggestions
+    .accesskey = u
+smart-actions-always-show =
+    .label = When Available
+    .accesskey = A
+smart-actions-never-show =
+    .label = Never Show
+    .accesskey = N
 # The button after the suggestions above the webpage that opens their
 # options menu. It shows only an icon.
 smart-actions-options =
@@ -291,6 +334,20 @@ smart-actions-customize-watch =
 smart-actions-experimental =
     .label = Experimental items
     .accesskey = x
+
+## Checkbox in Smart Window settings for showing suggestions above the
+## webpage.
+
+smart-actions-setting =
+    .label = Show suggestions
+    .description = See suggestions tailored to each page.
+
+## The Show Suggestions submenu in the Smart Window sidebar’s menu, for
+## choosing where suggestions show.
+
+smart-actions-placement = Show Suggestions
+smart-actions-placement-toolbar = Above Webpage and in Sidebar
+smart-actions-placement-sidebar = Only in Sidebar
 
 ## Page actions that start a task watching the page for changes. Each
 ## -condition message fills in what the task's form watches for.
@@ -502,6 +559,18 @@ smart-actions-suggest-error =
 smart-actions-suggest-empty =
     .label = No suggestions for this page
     .tooltiptext = Ask { -smart-window-brand-name } again
+# Shown instead of suggestions on a page that might be private: its title or
+# web address mentions something sensitive, like a health condition, money, a
+# legal matter, politics or religion, or has personal details, like an email
+# address or a phone or card number. Smart Window asks about such a page only
+# when this is clicked.
+smart-actions-suggest-sensitive =
+    .label = Ask about this page when you’re ready
+    .tooltiptext = This page might be private, so { -smart-window-brand-name } doesn’t look at it until you click
+# The button is disabled while the service asks the browser to wait.
+smart-actions-suggest-paused =
+    .label = Suggestions paused for now
+    .tooltiptext = { -smart-window-brand-name } will suggest next steps again soon
 
 ## Experimental items in the suggestions options menu, for trying out
 ## suggestions and sharing what the assistant answered. They show only
@@ -534,6 +603,18 @@ smart-actions-menu-search-in-tab =
 smart-actions-menu-continue-chat =
     .label = Continue the sidebar conversation
     .accesskey = s
+# Checked, opening the sidebar while suggestions show above the webpage
+# moves their suggested questions into the sidebar’s conversation starters.
+# Unchecked, they stay above the webpage and the sidebar shows them too.
+smart-actions-menu-chats-to-sidebar =
+    .label = Move chats to the sidebar
+    .accesskey = v
+# Checked, the Smart Window sidebar’s menu offers Show Suggestions, for
+# choosing whether suggestions show above the webpage or only in the
+# sidebar.
+smart-actions-menu-sidebar-menu =
+    .label = Suggestions in sidebar menu
+    .accesskey = m
 # Prompt settings for suggestions. Checkboxes use the untranslated
 # placeholder name, such as {page_text}.
 smart-actions-menu-prompt =
@@ -542,6 +623,12 @@ smart-actions-menu-prompt =
 smart-actions-menu-copy-details =
     .label = Copy debugging details
     .accesskey = d
+# Copies exactly what was sent to the assistant for each recent page in this
+# window, including the page details it read, and what it answered, so the
+# same requests can be tried again with different instructions.
+smart-actions-menu-copy-prompts =
+    .label = Copy prompts for evaluation
+    .accesskey = p
 
 ## Smart Window digest create menu
 ## A button in the starter row that opens a menu of digests suggested from the

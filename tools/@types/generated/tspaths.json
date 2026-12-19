@@ -145,6 +145,12 @@
       "chrome://browser/content/aiwindow/components/monitors-display.mjs": [
         "../../../browser/components/aiwindow/ui/components/monitors-display/monitors-display.mjs"
       ],
+      "chrome://browser/content/aiwindow/components/research-display.mjs": [
+        "../../../browser/components/aiwindow/ui/components/research-display/research-display.mjs"
+      ],
+      "chrome://browser/content/aiwindow/components/research-report-item.mjs": [
+        "../../../browser/components/aiwindow/ui/components/research-report-item/research-report-item.mjs"
+      ],
       "chrome://browser/content/aiwindow/components/smartwindow-chip.mjs": [
         "../../../browser/components/aiwindow/ui/components/smartwindow-chip/smartwindow-chip.mjs"
       ],
@@ -178,8 +184,8 @@
       "chrome://browser/content/aiwindow/components/smartwindow-group-tabs.mjs": [
         "../../../browser/components/aiwindow/ui/components/smartwindow-group-tabs/smartwindow-group-tabs.mjs"
       ],
-      "chrome://browser/content/aiwindow/components/smartwindow-history-menu.mjs": [
-        "../../../browser/components/aiwindow/ui/components/smartwindow-history-menu/smartwindow-history-menu.mjs"
+      "chrome://browser/content/aiwindow/components/smartwindow-more-menu.mjs": [
+        "../../../browser/components/aiwindow/ui/components/smartwindow-more-menu/smartwindow-more-menu.mjs"
       ],
       "chrome://browser/content/aiwindow/components/smartwindow-onboarding.mjs": [
         "../../../browser/components/aiwindow/ui/components/smartwindow-onboarding/smartwindow-onboarding.mjs"
@@ -408,6 +414,9 @@
       ],
       "chrome://browser/content/preferences/settings/permissions.mjs": [
         "../../../browser/components/preferences/settings/permissions.mjs"
+      ],
+      "chrome://browser/content/preferences/settings/privateBrowsing.mjs": [
+        "../../../browser/components/preferences/settings/privateBrowsing.mjs"
       ],
       "chrome://browser/content/preferences/widgets/extension-message.mjs": [
         "../../../browser/components/preferences/widgets/extension-message/extension-message.mjs"
