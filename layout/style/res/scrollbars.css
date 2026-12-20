@@ -133,6 +133,10 @@ scrollbar {
 
   @media (-moz-platform: android) {
     pointer-events: none;
+
+    &[root][vertical] {
+      opacity: 0 !important;
+    }
   }
 
   @media (-moz-overlay-scrollbars) {
