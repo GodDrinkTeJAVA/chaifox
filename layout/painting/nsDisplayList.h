@@ -293,7 +293,6 @@ enum class nsDisplayListBuilderMode : uint8_t {
   Painting,
   PaintForPrinting,
   EventDelivery,
-  FrameVisibility,
   GenerateGlyph,
 };
 
@@ -416,14 +415,6 @@ class nsDisplayListBuilder {
    */
   bool IsForPrinting() const {
     return mMode == nsDisplayListBuilderMode::PaintForPrinting;
-  }
-
-  /**
-   * @return true if the display list is being built for determining frame
-   * visibility.
-   */
-  bool IsForFrameVisibility() const {
-    return mMode == nsDisplayListBuilderMode::FrameVisibility;
   }
 
   /**
@@ -1624,6 +1615,14 @@ class nsDisplayListBuilder {
   uint8_t GetBuildingPageNum() const { return mBuildingPageNum; }
 
   bool HitTestIsForVisibility() const { return mVisibleThreshold.isSome(); }
+
+  /**
+   * Whether this is a hit-test for event targeting, where filters shouldn't
+   * affect the geometry of filtered frames.
+   */
+  bool HitTestIgnoresFilters() const {
+    return IsForEventDelivery() && !HitTestIsForVisibility();
+  }
 
   float VisibilityThreshold() const {
     MOZ_DIAGNOSTIC_ASSERT(HitTestIsForVisibility());

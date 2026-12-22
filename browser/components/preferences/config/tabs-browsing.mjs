@@ -485,9 +485,9 @@ Preferences.addSetting({
   pref: "browser.ml.linkPreview.longPress",
 });
 const HIGHLIGHT_TO_SEARCH_ACTIONS = [
-  "highlightToSearchAskChatbot",
-  "highlightToSearchSearch",
   "highlightToSearchCopy",
+  "highlightToSearchSearch",
+  "highlightToSearchAskChatbot",
 ];
 
 function availableHighlightToSearchActions() {
@@ -547,7 +547,7 @@ Preferences.addSetting({
   deps: [AI_CONTROL_DEFAULT, AI_CONTROL_SIDEBAR_CHATBOT, CHATBOT_PROVIDER],
   visible: ({ aiControlDefault, aiControlSidebarChatbot }) =>
     canShowAiFeature(aiControlSidebarChatbot, aiControlDefault) &&
-    lazy.GenAI.canOfferChatbot,
+    lazy.GenAI.canShowChatEntrypoint,
   onUserChange(checked) {
     recordHighlightToSearchToggle("ai", checked);
     onHighlightToSearchActionChange(checked);
@@ -840,15 +840,15 @@ SettingGroupManager.registerGroups({
         l10nId: "highlight-to-search-settings-enable",
         subcategory: "highlight-to-search",
         items: [
-          { id: "highlightToSearchAskChatbot" },
-          {
-            id: "highlightToSearchSearch",
-            l10nId: "highlight-to-search-settings-search",
-          },
           {
             id: "highlightToSearchCopy",
             l10nId: "highlight-to-search-settings-copy",
           },
+          {
+            id: "highlightToSearchSearch",
+            l10nId: "highlight-to-search-settings-search",
+          },
+          { id: "highlightToSearchAskChatbot" },
         ],
       },
     ],

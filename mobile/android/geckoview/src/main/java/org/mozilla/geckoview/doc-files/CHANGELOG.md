@@ -20,7 +20,8 @@ exclude: true
 - ⚠️ `AIFeaturesController.RuntimeAIFeatures` and `GeckoPreferenceController.Observer` are now annotated with `@ExperimentalGeckoViewApi`, like their outer classes. ([bug 2100239]({{bugzilla}}2100239))
 - Added experimental [`PictureInPictureController.SessionPictureInPicture.Delegate.onPictureInPictureAvailable`][164.4], called once per page load when the page first has a video that [`SessionPictureInPicture.request`][164.5] can show in a picture-in-picture window. ([bug 2092305]({{bugzilla}}2092305))
 - Added experimental [`PictureInPictureController.SessionPictureInPicture.Delegate.onPictureInPictureResized`][164.6], called when the video shown in the picture-in-picture window changes size, so the window can be fit to its new aspect ratio. ([bug 2102503]({{bugzilla}}2102503))
-- Added [`GeckoSession.getContentMetrics`][164.7] and [`GeckoSession.ContentMetrics`][164.8] to query top-level document scrollable dimensions and scroll origin in CSS pixels.
+- Added [`GeckoSession.UnhandledKeyEventDelegate`][164.7] to allow handling unhandled key events. This is useful to implement keyboard shortcut.
+- Added [`GeckoSession.getContentMetrics`][164.8] and [`GeckoSession.ContentMetrics`][164.9] to query top-level document scrollable dimensions and scroll origin in CSS pixels.
 
 [164.1]: {{javadoc_uri}}/WebNotificationDelegate.html#onShowNotification(org.mozilla.geckoview.WebNotification)
 [164.2]: {{javadoc_uri}}/WebNotificationDelegate.html#onCloseNotification(org.mozilla.geckoview.WebNotification)
@@ -28,8 +29,9 @@ exclude: true
 [164.4]: {{javadoc_uri}}/PictureInPictureController.SessionPictureInPicture.Delegate.html#onPictureInPictureAvailable(org.mozilla.geckoview.GeckoSession)
 [164.5]: {{javadoc_uri}}/PictureInPictureController.SessionPictureInPicture.html#request()
 [164.6]: {{javadoc_uri}}/PictureInPictureController.SessionPictureInPicture.Delegate.html#onPictureInPictureResized(org.mozilla.geckoview.GeckoSession,org.mozilla.geckoview.PictureInPictureController.VideoDetails)
-[164.7]: {{javadoc_uri}}/GeckoSession.html#getContentMetrics()
-[164.8]: {{javadoc_uri}}/GeckoSession.ContentMetrics.html
+[164.7]: {{javadoc_uri}}/GeckoSession.UnhandledKeyEventDelegate.html
+[164.8]: {{javadoc_uri}}/GeckoSession.html#getContentMetrics()
+[164.9]: {{javadoc_uri}}/GeckoSession.ContentMetrics.html
 
 ## v163
 - ⚠️ [`onEnterPictureInPicture`][163.1] now also receives the [`VideoDetails`][163.2] of the video, such as its width and height, so the picture-in-picture window can be opened at its aspect ratio. ([bug 2095311]({{bugzilla}}2095311))
@@ -2179,4 +2181,4 @@ to allow adding gecko profiler markers.
 [65.24]: {{javadoc_uri}}/CrashReporter.html#sendCrashReport(android.content.Context,android.os.Bundle,java.lang.String)
 [65.25]: {{javadoc_uri}}/GeckoResult.html
 
-[api-version]: fca90553526105bb30accc78cba18e64ee867a27
+[api-version]: c95c9acba2a9dda91f16746fe269ec4ed03b69da

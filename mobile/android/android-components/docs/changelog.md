@@ -21,6 +21,7 @@ permalink: /changelog/
   * 🆕 Added `TopAppBar`, a top app bar with an up navigation button, a single line heading title, trailing actions, window insets that default to none and a multi-select mode that shows a selection title in the primary colors, and `TopAppBarIconButton` for its actions. [Bug 2104766](https://bugzilla.mozilla.org/show_bug.cgi?id=2104766)
   * 🆕 Added an `AcornTheme` overload that takes a `Theme` and applies its colors, color scheme and gradients. [Bug 2101359](https://bugzilla.mozilla.org/show_bug.cgi?id=2101359)
   * ⚠️ **Behavior change**: `StatusBadge(status: String, ...)` no longer uppercases `status`. Pass a string that is already cased for display. [Bug 2092187](https://bugzilla.mozilla.org/show_bug.cgi?id=2092187)
+  * 🆕 Added `Modifier.safeImePadding()`, which pads for the keyboard only on Android 13 and up. On lower versions it is a no-op, and apps should rely on `adjustResize` instead. [Bug 2078585](https://bugzilla.mozilla.org/show_bug.cgi?id=2078585)
 * **feature-enterprise**
   * 🆕 New component: a prototype enterprise SSO sign-in flow of the Felt launcher. [Bug 2105241](https://bugzilla.mozilla.org/show_bug.cgi?id=2105241)
 * **feature-prompts**
@@ -45,6 +46,8 @@ permalink: /changelog/
   * ⚠️ **Breaking change**: Renamed `HttpURLConnectionClient` to `HttpUrlConnectionClient`, following the Kotlin naming convention for acronyms. [Bug 2099034](https://bugzilla.mozilla.org/show_bug.cgi?id=2099034)
 * **support-utils**
   * ⚠️ **Breaking change**: Renamed `URLStringUtils`, `WebURLFinder` and `CreditCardIIN` to `UrlStringUtils`, `WebUrlFinder` and `CreditCardIin`, following the Kotlin naming convention for acronyms. [Bug 2099034](https://bugzilla.mozilla.org/show_bug.cgi?id=2099034)
+  * ⚠️ **Breaking change**: Removed `String.isAmexCardNumber()`, `requiredSecurityCodeLength(cardNumber)`, `AMEX_SECURITY_CODE_LENGTH` and `DEFAULT_SECURITY_CODE_LENGTH`. Use `String.creditCardNetworkType()` with `CreditCardNetworkType.securityCodeLength`, `CreditCardNetworkType.isValidSecurityCode()` and `CreditCardNetworkType.MAX_SECURITY_CODE_LENGTH` instead. To check for an American Express card, compare `creditCardNetworkType()` with `CreditCardNetworkType.AMEX`. [Bug 2094922](https://bugzilla.mozilla.org/show_bug.cgi?id=2094922)
+  * 🆕 Added `String.creditCardNetworkType()`, which returns the `CreditCardNetworkType` of a credit card number, or `GENERIC` if it does not match a recognized network. Added `CreditCardNetworkType.securityCodeLength`, `CreditCardNetworkType.isValidSecurityCode()` and `CreditCardNetworkType.MAX_SECURITY_CODE_LENGTH` to check a security code against the rules of its network. [Bug 2094922](https://bugzilla.mozilla.org/show_bug.cgi?id=2094922)
 * **service-firefox-accounts**
   * ⚠️ **Breaking change**: Moved `FxaService` and `FxaScope` to `concept-firefox-accounts`. Add the `org.mozilla.components:concept-firefox-accounts` dependency and import both types from `mozilla.components.concept.fxa`. [Bug 2085000](https://bugzilla.mozilla.org/show_bug.cgi?id=2085000)
 * **concept-sync**
@@ -56,6 +59,10 @@ permalink: /changelog/
   * 🆕 Added `detectDragAfterLongPress`, which consumes every event of the dragged pointer after a long press so scrollable containers cannot take over the gesture when the finger is held still on Compose 1.13. [Bug 2101144](https://bugzilla.mozilla.org/show_bug.cgi?id=2101144)
   * Draggable lists now keep their drag when the finger is held still on Compose 1.13. [Bug 2101144](https://bugzilla.mozilla.org/show_bug.cgi?id=2101144)
   * 🆕 Added `detectDrag`, and updated draggable grids to keep their drag when the finger is held still on Compose 1.13. [Bug 2101144](https://bugzilla.mozilla.org/show_bug.cgi?id=2101144)
+* **feature-keyboardshortcut**
+  * 🆕 Added `KeyboardShortcutFeature` to allow handling keyboard shortcuts in the browser. [Bug 1921161](https://bugzilla.mozilla.org/show_bug.cgi?id=1921161)
+* **feature-media**
+  * ⚠️ **Behavior change**: The notification of `RecordingDevicesMiddleware` now opens its launcher intent with `SwitchTabIntent.ACTION_SWITCH_TAB` and the ID of a recording tab in `SwitchTabIntent.EXTRA_TAB_ID`, the selected one if it is recording. Apps need to handle that intent, as they do for the media notification, to bring the user to that tab. Apps that don't keep opening on their current screen. [Bug 2106799](https://bugzilla.mozilla.org/show_bug.cgi?id=2106799)
 
 # 163.0
 * **compose-base**

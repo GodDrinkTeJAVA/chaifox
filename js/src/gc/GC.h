@@ -32,6 +32,7 @@ namespace gc {
 
 class Arena;
 class ArenaChunk;
+class Cell;
 
 } /* namespace gc */
 
@@ -152,7 +153,11 @@ class MOZ_RAII AutoPrepareForTracing : private AutoFinishGC,
 extern void TraceRuntime(JSTracer* trc);
 
 // Trace roots but don't evict the nursery first; used from DumpHeap.
-extern void TraceRuntimeWithoutEviction(JSTracer* trc);
+extern void TraceRuntimeWithoutEviction(JSTracer* trc,
+                                        bool traceGrayRoots = true);
+
+// Trace only the embedding gray roots; used from DumpHeap.
+extern void TraceRuntimeGrayRoots(JSTracer* trc);
 
 extern void ReleaseAllJITCode(JS::GCContext* gcx);
 
@@ -234,7 +239,8 @@ void VerifyBarriers(JSRuntime* rt, VerifierType type);
 
 void MaybeVerifyBarriers(JSContext* cx, bool always = false);
 
-void MaybeSleepForConcurrentMarkingMutatorDelays(JSContext* cx);
+void MaybeSleepForConcurrentMarkingMutatorDelays(JSRuntime* rt);
+void MaybeSleepForConcurrentMarkingMutatorDelays(Cell* cell);
 
 void MaybeSleepForConcurrentMarkingMarkerDelays(JSRuntime* rt);
 
@@ -246,7 +252,8 @@ static inline void VerifyBarriers(JSRuntime* rt, VerifierType type) {}
 
 static inline void MaybeVerifyBarriers(JSContext* cx, bool always = false) {}
 
-static inline void MaybeSleepForConcurrentMarkingMutatorDelays(JSContext* cx) {}
+static inline void MaybeSleepForConcurrentMarkingMutatorDelays(JSRuntime* rt) {}
+static inline void MaybeSleepForConcurrentMarkingMutatorDelays(Cell* cell) {}
 
 static inline void MaybeSleepForConcurrentMarkingMarkerDelays(JSRuntime* rt) {}
 

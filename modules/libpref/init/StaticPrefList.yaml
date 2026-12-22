@@ -5174,6 +5174,15 @@
   value: true
   mirror: always
 
+# When true, speculation-rules prefetch candidate enactment is deferred while
+# the Document is hidden. Deferred candidates are retried when the Document
+# becomes visible again. Matches Chromium's PrefetchDocumentManager::
+# CanPrefetchNow visibility gate.
+- name: dom.speculation_rules.gate_on_visibility
+  type: RelaxedAtomicBool
+  value: true
+  mirror: always
+
 # How long (ms) the cursor has to rest on a link before an "eager" eagerness
 # prefetch candidate matching it is enacted.
 - name: dom.speculation_rules.eager_hover_delay_ms
@@ -7592,13 +7601,6 @@
   value: 0
   mirror: once
 
-#if defined(XP_DARWIN)
-- name: gfx.cairo_quartz_cg_layer.enabled
-  type: bool
-  value: true
-  mirror: always
-#endif
-
 - name: gfx.canvas.accelerated
   type: bool
 #if defined(XP_MACOSX) || defined(XP_LINUX) && !defined(ANDROID)
@@ -7707,7 +7709,7 @@
 # The ratio of cache misses at which to fail a profile frame
 - name: gfx.canvas.accelerated.profile-cache-miss-ratio
   type: AtomicFloat
-  value: 0.66
+  value: 0.76
   mirror: always
 
 # The maximum size of the GPU path cache in MB.
@@ -10315,6 +10317,13 @@
 
   # Experimental support for the JSON.parse options argument in JavaScript.
 - name: javascript.options.experimental.json_parse_options
+  type: bool
+  value: false
+  mirror: always
+  set_spidermonkey_pref: startup
+
+  # Experimental support for regular expression global mode cache in JavaScript.
+- name: javascript.options.experimental.regexp_global_mode_cache
   type: bool
   value: false
   mirror: always
@@ -13955,11 +13964,6 @@
 
 #ifdef MOZ_WEBSPEECH
 - name: media.webspeech.synth.force_global_queue
-  type: bool
-  value: false
-  mirror: always
-
-- name: media.webspeech.test.enable
   type: bool
   value: false
   mirror: always
@@ -18610,14 +18614,6 @@
 #---------------------------------------------------------------------------
 # Prefs starting with "print."
 #---------------------------------------------------------------------------
-
-# Variation fonts can't always be embedded in certain output formats
-# such as PDF. To work around this, draw the variation fonts using
-# paths instead of using font embedding.
-- name: print.font-variations-as-paths
-  type: RelaxedAtomicBool
-  value: true
-  mirror: always
 
 # Whether we always print silently (without a print dialog).
 - name: print.always_print_silent

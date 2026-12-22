@@ -33,6 +33,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
   parseURLPattern:
     "chrome://remote/content/shared/webdriver/URLPattern.sys.mjs",
   pprint: "chrome://remote/content/shared/Format.sys.mjs",
+  serializeBytes: "chrome://remote/content/shared/NetworkDataBytes.sys.mjs",
   SessionDataCategory:
     "chrome://remote/content/shared/messagehandler/sessiondata/SessionData.sys.mjs",
   SessionDataMethod:
@@ -267,13 +268,11 @@ const InterceptPhase = {
  * @property {Initiator} initiator
  */
 
-/* eslint-disable jsdoc/valid-types */
 /**
  * Parameters for the BeforeRequestSent event
  *
  * @typedef {BaseParameters & BeforeRequestSentParametersProperties} BeforeRequestSentParameters
  */
-/* eslint-enable jsdoc/valid-types */
 
 /**
  * @typedef {object} ResponseContent
@@ -304,13 +303,11 @@ const InterceptPhase = {
  * @property {ResponseData} response
  */
 
-/* eslint-disable jsdoc/valid-types */
 /**
  * Parameters for the ResponseStarted event
  *
  * @typedef {BaseParameters & ResponseStartedParametersProperties} ResponseStartedParameters
  */
-/* eslint-enable jsdoc/valid-types */
 
 /**
  * @typedef {object} ResponseCompletedParametersProperties
@@ -376,13 +373,11 @@ const SameSite = {
  * @typedef {(URLPatternPattern|URLPatternString)} URLPattern
  */
 
-/* eslint-disable jsdoc/valid-types */
 /**
  * Parameters for the ResponseCompleted event
  *
  * @typedef {BaseParameters & ResponseCompletedParametersProperties} ResponseCompletedParameters
  */
-/* eslint-enable jsdoc/valid-types */
 
 // @see https://searchfox.org/mozilla-central/rev/527d691a542ccc0f333e36689bd665cb000360b2/netwerk/protocol/http/HttpBaseChannel.cpp#2083-2088
 const IMMUTABLE_RESPONSE_HEADERS = [
@@ -1324,15 +1319,13 @@ class NetworkModule extends RootBiDiModule {
       );
     }
 
-    const value = await collectedData.bytes.getBytesValue();
+    const { isBase64, value } = await collectedData.bytes.getBytesValue();
 
     if (disown) {
       this.#removeCollectorFromData(collectedData, collector);
     }
 
-    const type = collectedData.bytes.isBase64
-      ? BytesValueType.Base64
-      : BytesValueType.String;
+    const type = isBase64 ? BytesValueType.Base64 : BytesValueType.String;
 
     // The data retrieved here is already either a UTF8-decoded string or a
     // base64 encoded binary. No need to re-apply the serializeAsBytesValue
@@ -2471,15 +2464,16 @@ class NetworkModule extends RootBiDiModule {
 
       readAndProcessBodyFn = () =>
         new lazy.NetworkDataBytes({
-          getBytesValue: () => body,
-          isBase64: !isText,
+          getBytesValue: () => ({ isBase64: !isText, value: body }),
         });
       size = body.length;
     } else if (response.hasCachedResponseBody) {
       readAndProcessBodyFn = () =>
         new lazy.NetworkDataBytes({
-          getBytesValue: () => response.cachedResponseBody,
-          isBase64: false,
+          getBytesValue: () => ({
+            isBase64: false,
+            value: response.cachedResponseBody,
+          }),
         });
       size = response.cachedResponseBody.length;
     } else {
@@ -3260,30 +3254,13 @@ function encodeAsUTF8(value) {
  *     The serialized value.
  */
 function serializeAsBytesValue(bytes) {
-  let text, type;
-  try {
-    type = BytesValueType.String;
-    // Let text be UTF-8 decode without BOM or fail bytes.
-    const decoder = new TextDecoder("utf-8", {
-      fatal: true,
-      ignoreBOM: true,
-    });
-    text = decoder.decode(Uint8Array.from(bytes, c => c.charCodeAt(0)));
-  } catch (e) {
-    if (e instanceof TypeError) {
-      // If text is failure, return a map matching the network.Base64Value production,
-      type = BytesValueType.Base64;
-      // Set value to forgiving-base64 encode bytes.
-      text = btoa(bytes);
-    } else {
-      // Errors other than TypeError are unexpected and should bubble up.
-      throw e;
-    }
-  }
+  const { isBase64, value } = lazy.serializeBytes(
+    Uint8Array.from(bytes, c => c.charCodeAt(0))
+  );
 
   return {
-    type,
-    value: text,
+    type: isBase64 ? BytesValueType.Base64 : BytesValueType.String,
+    value,
   };
 }
 

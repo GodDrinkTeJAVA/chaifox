@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -53,13 +52,14 @@ import mozilla.components.compose.base.button.FilledButton
 import mozilla.components.compose.base.button.IconButton
 import mozilla.components.compose.base.button.OutlinedButton
 import mozilla.components.compose.base.menu.MenuItem
+import mozilla.components.compose.base.modifier.safeImePadding
 import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.base.textfield.SecureTextField
 import mozilla.components.compose.base.textfield.TextField
 import mozilla.components.compose.base.textfield.rememberSyncedTextFieldState
 import mozilla.components.compose.base.theme.ThemedValue
 import mozilla.components.compose.base.theme.ThemedValueProvider
-import mozilla.components.support.utils.AMEX_SECURITY_CODE_LENGTH
+import mozilla.components.support.utils.CreditCardNetworkType
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.settings.creditcards.ui.CreditCardEditorAction.DeleteDialogAction
@@ -234,7 +234,7 @@ private fun EditorContent(
             Modifier.widthIn(max = FirefoxTheme.layout.size.containerMaxWidth)
                 .verticalScroll(rememberScrollState())
                 .padding(FirefoxTheme.layout.space.static200)
-                .imePadding(),
+                .safeImePadding(),
         verticalArrangement = Arrangement.spacedBy(FirefoxTheme.layout.space.static200),
     ) {
         val focusRequester = remember { FocusRequester() }
@@ -251,7 +251,7 @@ private fun EditorContent(
                     .focusRequester(focusRequester),
             errorText = stringResource(R.string.credit_cards_number_validation_error_message_2),
             label = stringResource(R.string.credit_cards_card_number),
-            isError = state.showCardNumberError,
+            isError = CreditCardEditorError.CardNumber in state.errors,
             keyboardOptions =
                 KeyboardOptions(
                     keyboardType = KeyboardType.Number,
@@ -268,7 +268,7 @@ private fun EditorContent(
                 },
             errorText = stringResource(R.string.credit_cards_name_on_card_validation_error_message_2),
             label = stringResource(R.string.credit_cards_name_on_card),
-            isError = state.showNameOnCardError,
+            isError = CreditCardEditorError.NameOnCard in state.errors,
             value = state.nameOnCard,
             onValueChange = onNameOnCardChanged,
         )
@@ -285,7 +285,7 @@ private fun EditorContent(
         if (state.showSecurityCodeField) {
             SecurityCodeField(
                 securityCode = state.securityCode,
-                isError = state.showSecurityCodeError,
+                isError = CreditCardEditorError.SecurityCode in state.errors,
                 isAmexCard = state.isAmexCard(),
                 onSecurityCodeChanged = onSecurityCodeChanged,
                 onSecurityCodeCleared = onSecurityCodeCleared,
@@ -369,7 +369,7 @@ private fun SecurityCodeField(
             },
         inputTransformation =
             InputTransformation.byValue { _, proposed ->
-                proposed.filter { it.isDigit() }.take(AMEX_SECURITY_CODE_LENGTH)
+                proposed.filter { it.isDigit() }.take(CreditCardNetworkType.MAX_SECURITY_CODE_LENGTH)
             },
         keyboardOptions =
             KeyboardOptions(
@@ -471,7 +471,7 @@ private data class CreditCardEditorPreviewState(
     val inEditMode: Boolean = false,
     val showDeleteDialog: Boolean = false,
     val securityCode: String = "",
-    val showSecurityCodeError: Boolean = false,
+    val errors: Set<CreditCardEditorError> = emptySet(),
 )
 
 private class CreditCardEditorPreviewProvider :
@@ -479,7 +479,10 @@ private class CreditCardEditorPreviewProvider :
         sequenceOf(
             CreditCardEditorPreviewState(),
             CreditCardEditorPreviewState(inEditMode = true, securityCode = "123"),
-            CreditCardEditorPreviewState(securityCode = "12", showSecurityCodeError = true),
+            CreditCardEditorPreviewState(
+                securityCode = "12",
+                errors = setOf(CreditCardEditorError.SecurityCode),
+            ),
             CreditCardEditorPreviewState(inEditMode = true, showDeleteDialog = true),
         )
     )
@@ -502,7 +505,7 @@ private fun CreditCardEditorScreenPreview(
             showDeleteDialog = state.value.showDeleteDialog,
             showSecurityCodeField = true,
             securityCode = state.value.securityCode,
-            showSecurityCodeError = state.value.showSecurityCodeError,
+            errors = state.value.errors,
         )
     FirefoxTheme(state.theme) {
         CreditCardEditorScreen(store = CreditCardEditorStore(initialState = uiState))
