@@ -201,7 +201,23 @@ jobs:
             fi
           }
 
-          if git merge --no-edit -m "Merge upstream Firefox Nightly (${UPSTREAM_SHORT})" "${UPSTREAM_SHA}"; then
+          MERGE_READY="false"
+          if git merge --no-ff --no-commit "${UPSTREAM_SHA}"; then
+            if [[ -f ".github/scripts/resolve-geckoview-changelog.py" ]]; then
+              python3 .github/scripts/resolve-geckoview-changelog.py
+            fi
+            MERGE_READY="true"
+          elif git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
+            if [[ -f ".github/scripts/resolve-geckoview-changelog.py" ]]; then
+              python3 .github/scripts/resolve-geckoview-changelog.py || true
+            fi
+            if [[ -z "$(git diff --name-only --diff-filter=U)" ]]; then
+              MERGE_READY="true"
+            fi
+          fi
+
+          if [[ "${MERGE_READY}" == "true" ]]; then
+            git commit --no-edit -m "Merge upstream Firefox Nightly (${UPSTREAM_SHORT})"
             PUSH_LOG="${RUNNER_TEMP}/upstream-push.log"
             PUSHED="false"
 
@@ -251,9 +267,16 @@ jobs:
               echo "status=push-failed (${UPSTREAM_SHORT}, built ${ORIG_SHA:0:12})" >> "${GITHUB_OUTPUT}"
             fi
           else
-            CONFLICTS="$(git diff --name-only --diff-filter=U | sed 's/^/- `/' | sed 's/$/`/')"
-            git merge --abort || true
-            echo "::warning::Merge conflicts when merging ${UPSTREAM_REPO_SLUG}@${UPSTREAM_SHORT}; continuing build with ${ORIG_SHA:0:12}."
+            CONFLICT_FILES="$(git diff --name-only --diff-filter=U)"
+            if [[ -n "${CONFLICT_FILES}" ]]; then
+              CONFLICTS="$(printf '%s\n' "${CONFLICT_FILES}" | sed 's/^/- `/; s/$/`/')"
+              CONFLICT_INLINE="$(printf '%s\n' "${CONFLICT_FILES}" | awk 'NR>1{printf ", "} {printf "%s", $0}')"
+            else
+              CONFLICTS=""
+              CONFLICT_INLINE=""
+            fi
+            git merge --abort 2>/dev/null || true
+            echo "::warning::Merge conflicts when merging ${UPSTREAM_REPO_SLUG}@${UPSTREAM_SHORT}${CONFLICT_INLINE:+ (${CONFLICT_INLINE})}; continuing build with ${ORIG_SHA:0:12}."
             ISSUE_BODY="$(cat <<EOF
           Automatic merge of upstream Firefox Nightly commit [\`${UPSTREAM_SHORT}\`](https://github.com/${UPSTREAM_REPO_SLUG}/commit/${UPSTREAM_SHA}) into \`${TARGET_BRANCH}\` encountered merge conflicts during APK release build.
 
@@ -274,6 +297,9 @@ jobs:
           Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
           EOF
           )"
+            if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+              printf '%s\n' "${ISSUE_BODY}" >> "${GITHUB_STEP_SUMMARY}"
+            fi
             upsert_sync_issue "Upstream Firefox Nightly sync conflict (${UPSTREAM_SHORT})" "${ISSUE_BODY}"
             echo "status=conflict (${UPSTREAM_SHORT}, built ${ORIG_SHA:0:12})" >> "${GITHUB_OUTPUT}"
           fi

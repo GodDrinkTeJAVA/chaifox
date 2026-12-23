@@ -13,6 +13,14 @@ exclude: true
 
 ⚠️  breaking change and deprecation notices
 
+<!-- chaifox-changelog-start -->
+## Chaifox
+- Added [`GeckoSession.getContentMetrics`][chaifox.1] and [`GeckoSession.ContentMetrics`][chaifox.2] to query top-level document scrollable dimensions and scroll origin in CSS pixels.
+
+[chaifox.1]: {{javadoc_uri}}/GeckoSession.html#getContentMetrics()
+[chaifox.2]: {{javadoc_uri}}/GeckoSession.ContentMetrics.html
+<!-- chaifox-changelog-end -->
+
 ## v164
 - [`WebNotificationDelegate.onShowNotification`][164.1], [`onCloseNotification`][164.2] and [`WebExtension.DownloadDelegate.onDownload`][164.3] are now annotated `@UiThread`, the thread GeckoView already calls them on. ([bug 2101150]({{bugzilla}}2101150))
 - ⚠️ Deprecated the public constructors of classes that apps never instantiate; they will no longer be public in v167: `Autocomplete.SelectOption.Hint`, `Autocomplete.AddressSelectOption.Hint`, `Autocomplete.CreditCardSelectOption.Hint`, `Autofill`, `ContentBlocking.EtpLevel`, `ContentBlocking.EtpCategory`, `ContentBlockingController`, `CrashPullController`, `CrashReporter`, `GeckoSession.PromptDelegate.IdentityCredential`, `MediaSession.Feature`, `ProfilerController`, `StorageController`, `StorageController.ClearFlags`, `TranslationsController`, `TranslationsController.RuntimeTranslation`, `WebExtension.SignedStateFlags`, `WebExtension.BlocklistStateFlags`, `WebExtension.DisabledFlags` and `WebExtensionController.EnableSource`. Use `GeckoRuntime.getContentBlockingController` and `GeckoRuntime.getStorageController` to get the controllers. ([bug 2100239]({{bugzilla}}2100239))
@@ -21,7 +29,6 @@ exclude: true
 - Added experimental [`PictureInPictureController.SessionPictureInPicture.Delegate.onPictureInPictureAvailable`][164.4], called once per page load when the page first has a video that [`SessionPictureInPicture.request`][164.5] can show in a picture-in-picture window. ([bug 2092305]({{bugzilla}}2092305))
 - Added experimental [`PictureInPictureController.SessionPictureInPicture.Delegate.onPictureInPictureResized`][164.6], called when the video shown in the picture-in-picture window changes size, so the window can be fit to its new aspect ratio. ([bug 2102503]({{bugzilla}}2102503))
 - Added [`GeckoSession.UnhandledKeyEventDelegate`][164.7] to allow handling unhandled key events. This is useful to implement keyboard shortcut.
-- Added [`GeckoSession.getContentMetrics`][164.8] and [`GeckoSession.ContentMetrics`][164.9] to query top-level document scrollable dimensions and scroll origin in CSS pixels.
 
 [164.1]: {{javadoc_uri}}/WebNotificationDelegate.html#onShowNotification(org.mozilla.geckoview.WebNotification)
 [164.2]: {{javadoc_uri}}/WebNotificationDelegate.html#onCloseNotification(org.mozilla.geckoview.WebNotification)
@@ -30,8 +37,6 @@ exclude: true
 [164.5]: {{javadoc_uri}}/PictureInPictureController.SessionPictureInPicture.html#request()
 [164.6]: {{javadoc_uri}}/PictureInPictureController.SessionPictureInPicture.Delegate.html#onPictureInPictureResized(org.mozilla.geckoview.GeckoSession,org.mozilla.geckoview.PictureInPictureController.VideoDetails)
 [164.7]: {{javadoc_uri}}/GeckoSession.UnhandledKeyEventDelegate.html
-[164.8]: {{javadoc_uri}}/GeckoSession.html#getContentMetrics()
-[164.9]: {{javadoc_uri}}/GeckoSession.ContentMetrics.html
 
 ## v163
 - ⚠️ [`onEnterPictureInPicture`][163.1] now also receives the [`VideoDetails`][163.2] of the video, such as its width and height, so the picture-in-picture window can be opened at its aspect ratio. ([bug 2095311]({{bugzilla}}2095311))
