@@ -30,6 +30,7 @@ var resetterMethods = {
     'mozilla::Maybe': new Set(["reset"]),
     'mozilla::UniquePtr': new Set(["reset"]),
     'js::UniquePtr': new Set(["reset"]),
+    'std::unique_ptr': new Set(["reset"]),
     'mozilla::dom::Nullable': new Set(["SetNull"]),
     'mozilla::dom::TypedArray_base': new Set(["Reset"]),
     'RefPtr': new Set(["forget"]),
@@ -443,7 +444,7 @@ function isRootedGCPointerTypeName(name)
 function isUnsafeStorage(typeName)
 {
     typeName = stripUCSAndNamespace(typeName);
-    return typeName.startsWith('UniquePtr<');
+    return typeName.startsWith('UniquePtr<') || typeName.startsWith('std::unique_ptr<');
 }
 
 // Returns a Fld access (where ret.Exp[0] is the expr being constructed into and

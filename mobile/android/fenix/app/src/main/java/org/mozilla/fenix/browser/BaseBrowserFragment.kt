@@ -529,7 +529,7 @@ abstract class BaseBrowserFragment :
                     navController = findNavController(),
                     settings = requireComponents.settings,
                 ),
-            view = view,
+            owner = viewLifecycleOwner,
         )
 
         // DO NOT MOVE ANYTHING BELOW THIS addMarker CALL!
