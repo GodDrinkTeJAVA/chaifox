@@ -7037,8 +7037,10 @@ FaultingCodeRange MacroAssembler::wasmCallIndirect(
 #endif
   switchToWasmInstanceRealm(index, WasmTableCallScratchReg1);
 
-  loadPtr(Address(calleeScratch, offsetof(wasm::FunctionTableElem, code)),
-          calleeScratch);
+  loadPtr(
+      Address(calleeScratch, offsetof(wasm::FunctionTableElem, jumpTableEntry)),
+      calleeScratch);
+  loadPtr(Address(calleeScratch, 0), calleeScratch);
 
   *slowCallOffset = wasmMarkedSlowCall(desc, calleeScratch);
 
@@ -7059,8 +7061,10 @@ FaultingCodeRange MacroAssembler::wasmCallIndirect(
 
   bind(&fastCall);
 
-  loadPtr(Address(calleeScratch, offsetof(wasm::FunctionTableElem, code)),
-          calleeScratch);
+  loadPtr(
+      Address(calleeScratch, offsetof(wasm::FunctionTableElem, jumpTableEntry)),
+      calleeScratch);
+  loadPtr(Address(calleeScratch, 0), calleeScratch);
 
   // We use a different type of call site for the fast call since the instance
   // slots in the frame do not have valid values.
@@ -7147,8 +7151,10 @@ FaultingCodeRange MacroAssembler::wasmReturnCallIndirect(
 #endif
   switchToWasmInstanceRealm(index, WasmTableCallScratchReg1);
 
-  loadPtr(Address(calleeScratch, offsetof(wasm::FunctionTableElem, code)),
-          calleeScratch);
+  loadPtr(
+      Address(calleeScratch, offsetof(wasm::FunctionTableElem, jumpTableEntry)),
+      calleeScratch);
+  loadPtr(Address(calleeScratch, 0), calleeScratch);
 
   wasmCrossInstanceReturnCall(desc, calleeScratch, retCallInfo,
                               retCallFallback);
@@ -7157,8 +7163,10 @@ FaultingCodeRange MacroAssembler::wasmReturnCallIndirect(
 
   bind(&fastCall);
 
-  loadPtr(Address(calleeScratch, offsetof(wasm::FunctionTableElem, code)),
-          calleeScratch);
+  loadPtr(
+      Address(calleeScratch, offsetof(wasm::FunctionTableElem, jumpTableEntry)),
+      calleeScratch);
+  loadPtr(Address(calleeScratch, 0), calleeScratch);
 
   wasmCollapseFrameFast(retCallInfo);
   tailJump(calleeScratch);
