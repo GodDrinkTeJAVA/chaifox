@@ -288,6 +288,8 @@ class IMEContentObserver final : public nsStubMutationObserver,
   [[nodiscard]] TextComposition* GetTextComposition() const;
   [[nodiscard]] bool IsEditorHandlingEventForComposition() const;
   [[nodiscard]] bool IsEditorComposing() const;
+  [[nodiscard]] TextChangeData::CompositionState::Change ClassifyTextChange(
+      bool aCausedByComposition) const;
 
   [[nodiscard]] bool EditorIsHandlingEditSubAction() const;
 
@@ -362,11 +364,6 @@ class IMEContentObserver final : public nsStubMutationObserver,
    * once however many mutations were merged into it.
    */
   void FlushPendingTextChange();
-
-  /**
-   * Merge aTextChangeData into mTextChangeData without posting a notification.
-   */
-  void MergeTextChangeData(const TextChangeData& aTextChangeData);
 
   void ObserveEditableNode();
   /**
@@ -616,22 +613,11 @@ class IMEContentObserver final : public nsStubMutationObserver,
     [[nodiscard]] Result<std::pair<uint32_t, uint32_t>, nsresult>
     ComputeStartOffsetAndLength(const dom::Element& aRootElement) const;
 
-    /**
-     * Merge the composition state of a mutation into the members below with
-     * the same rules as TextChangeData::MergeWith().
-     */
-    void MergeCompositionState(bool aCausedByComposition,
-                               bool aOccurredDuringComposition);
-
     Point mStart;
     Point mEnd;
     // New flattened text length minus old flattened text length.
     int64_t mDifference = 0;
-    // The composition state of the merged changes.  See the members of
-    // TextChangeData which have the same names.
-    bool mCausedOnlyByComposition = true;
-    bool mIncludingChangesDuringComposition = false;
-    bool mIncludingChangesWithoutComposition = false;
+    TextChangeData::CompositionState mComposition;
 #ifdef DEBUG
     // The flattened text length of the root element before the merged changes.
     // This is set only when test.ime_content_observer.assert_valid_cache is
@@ -652,10 +638,6 @@ class IMEContentObserver final : public nsStubMutationObserver,
 
   const IMENotificationRequests* mIMENotificationRequests = nullptr;
   uint32_t mSuppressNotifications = 0;
-
-  // If the observing editor is a text control's one, this is set to the value
-  // length.
-  uint32_t mTextControlValueLength = 0;
 
   // The message being sent, or NOTIFY_IME_OF_NOTHING while idle.
   // SendNotification restores it when the synchronous call returns.

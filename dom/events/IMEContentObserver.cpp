@@ -258,15 +258,6 @@ bool IMEContentObserver::InitWithEditor(nsPresContext& aPresContext,
     }
   }
 
-  if (mIsTextControl) {
-    MOZ_ASSERT(mRootElement);
-    MOZ_ASSERT(mRootElement->GetFirstChild());
-    if (auto* text = Text::FromNodeOrNull(
-            mRootElement ? mRootElement->GetFirstChild() : nullptr)) {
-      mTextControlValueLength = text->TextDataLength();
-    }
-  }
-
   mDocShell = aPresContext.GetDocShell();
   if (NS_WARN_IF(!mDocShell)) {
     return false;
@@ -694,6 +685,16 @@ bool IMEContentObserver::IsEditorComposing() const {
   return mEditorBase->IsIMEComposing();
 }
 
+auto IMEContentObserver::ClassifyTextChange(bool aCausedByComposition) const
+    -> TextChangeData::CompositionState::Change {
+  using Change = TextChangeData::CompositionState::Change;
+  if (aCausedByComposition) {
+    return Change::CausedByComposition;
+  }
+  return IsEditorComposing() ? Change::DuringComposition
+                             : Change::WithoutComposition;
+}
+
 nsresult IMEContentObserver::GetSelectionAndRoot(Selection** aSelection,
                                                  Element** aRootElement) const {
   auto* selection = GetSelection();
@@ -1014,10 +1015,9 @@ void IMEContentObserver::EditContextTextChanged(uint32_t aRangeStart,
                                                 uint32_t aRangeEnd,
                                                 const nsAString& aText) {
   MOZ_ASSERT_IF(mEditorBase, mEditorBase->IsHTMLEditor());
-  TextChangeData data(aRangeStart, aRangeEnd, aRangeStart + aText.Length(),
-                      IsEditorHandlingEventForComposition(),
-                      IsEditorComposing());
-  mTextChangeData += data;
+  mTextChangeData +=
+      TextChangeData(aRangeStart, aRangeEnd, aRangeStart + aText.Length(),
+                     ClassifyTextChange(IsEditorHandlingEventForComposition()));
   MaybeNotifyIMEOfTextChange();
 }
 
@@ -1135,8 +1135,8 @@ void IMEContentObserver::AddPendingTextChange(
     }
   }
   mPendingTextChange.mDifference += aDifference;
-  mPendingTextChange.MergeCompositionState(aCausedByComposition,
-                                           IsEditorComposing());
+  mPendingTextChange.mComposition.MergeWith(
+      ClassifyTextChange(aCausedByComposition));
 
   MOZ_LOG_FMT(sCacheLog, LogLevel::Debug,
               "{} AddPendingTextChange(aStart={}, aEnd={}, aDifference={}), "
@@ -1223,6 +1223,8 @@ void IMEContentObserver::FlushPendingTextChange() {
                "The end offset should be same as the offset computed from the "
                "start of the root");
     MOZ_ASSERT(removedEndOffset >= startOffset);
+    MOZ_ASSERT(removedEndOffset <=
+               *pendingTextChange.mFlatTextLengthBeforeChange);
   }
 #endif  // #ifdef DEBUG
 
@@ -1236,15 +1238,11 @@ void IMEContentObserver::FlushPendingTextChange() {
   }
 
   TextChangeData data(startOffset, static_cast<uint32_t>(removedEndOffset),
-                      static_cast<uint32_t>(addedEndOffset), false, false);
-  data.mCausedOnlyByComposition = pendingTextChange.mCausedOnlyByComposition;
-  data.mIncludingChangesDuringComposition =
-      pendingTextChange.mIncludingChangesDuringComposition;
-  data.mIncludingChangesWithoutComposition =
-      pendingTextChange.mIncludingChangesWithoutComposition;
+                      static_cast<uint32_t>(addedEndOffset),
+                      pendingTextChange.mComposition);
   MOZ_LOG_FMT(sCacheLog, LogLevel::Info, "{} FlushPendingTextChange(), data={}",
-              static_cast<void*>(this), ToString(data));
-  MergeTextChangeData(data);
+              static_cast<void*>(this), data);
+  mTextChangeData += data;
 }
 
 MOZ_CAN_RUN_SCRIPT_BOUNDARY void IMEContentObserver::ParentChainChanged(
@@ -1323,17 +1321,6 @@ void IMEContentObserver::MaybeNotifyIMEOfFocusSet() {
 
   mNeedsToNotifyIMEOfFocusSet = true;
   FlushMergeableNotifications();
-}
-
-void IMEContentObserver::MergeTextChangeData(
-    const TextChangeData& aTextChangeData) {
-  if (mEditorBase && mEditorBase->IsTextEditor()) {
-    MOZ_DIAGNOSTIC_ASSERT(static_cast<int64_t>(mTextControlValueLength) +
-                              aTextChangeData.Difference() >=
-                          0);
-    mTextControlValueLength += aTextChangeData.Difference();
-  }
-  mTextChangeData += aTextChangeData;
 }
 
 void IMEContentObserver::CancelNotifyingIMEOfTextChange() {
@@ -2251,22 +2238,6 @@ IMEContentObserver::PendingTextChange::ComputeStartOffsetAndLength(
     return Err(lengthOrError.inspectErr());
   }
   return std::make_pair(startOffsetOrError.inspect(), lengthOrError.inspect());
-}
-
-void IMEContentObserver::PendingTextChange::MergeCompositionState(
-    bool aCausedByComposition, bool aOccurredDuringComposition) {
-  mCausedOnlyByComposition = mCausedOnlyByComposition && aCausedByComposition;
-  if (aCausedByComposition) {
-    return;
-  }
-  if (aOccurredDuringComposition) {
-    mIncludingChangesDuringComposition = true;
-    return;
-  }
-  mIncludingChangesWithoutComposition = true;
-  // IME does not want the preceding changes as changes during the latest
-  // composition.
-  mIncludingChangesDuringComposition = false;
 }
 
 }  // namespace mozilla
