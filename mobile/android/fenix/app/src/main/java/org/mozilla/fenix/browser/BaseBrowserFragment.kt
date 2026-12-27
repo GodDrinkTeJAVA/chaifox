@@ -1314,6 +1314,7 @@ abstract class BaseBrowserFragment :
             )
         }
 
+        val engineViewScreenLocation = IntArray(2)
         pageScrollbarFeature.set(
             feature =
                 PageScrollbarFeature(
@@ -1328,7 +1329,13 @@ abstract class BaseBrowserFragment :
                         val visibleBottom = (visibleTop + visibleHeight).coerceAtMost(binding.browserLayout.height)
                         visibleTop to visibleBottom
                     },
-                    getPosition = { context.components.settings.pageScrollbarPosition },
+                    getPositionMode = { context.components.settings.pageScrollbarPositionMode },
+                    getViewportHorizontalBounds = {
+                        val engineAsView = binding.engineView.asView()
+                        engineAsView.getLocationOnScreen(engineViewScreenLocation)
+                        val left = engineViewScreenLocation[0].toFloat()
+                        left to (left + engineAsView.width)
+                    },
                     customTabSessionId = customTabSessionId,
                 ),
             owner = this,

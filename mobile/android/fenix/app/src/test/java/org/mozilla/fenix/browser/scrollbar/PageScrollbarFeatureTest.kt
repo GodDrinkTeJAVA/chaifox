@@ -5,6 +5,7 @@
 package org.mozilla.fenix.browser.scrollbar
 
 import android.graphics.Bitmap
+import android.graphics.PointF
 import android.os.Looper
 import android.view.View
 import androidx.core.view.OnApplyWindowInsetsListener
@@ -37,7 +38,8 @@ class PageScrollbarFeatureTest {
     private lateinit var engineView: FakeEngineView
     private lateinit var scrollbarView: PageScrollbarView
     private var scrollbarEnabled = true
-    private var scrollbarPosition = PageScrollbarPosition.RIGHT
+    private var scrollbarPositionMode = PageScrollbarPositionMode.RIGHT
+    private var viewportHorizontalBounds = 0f to 1000f
     private var currentTimeMs = 1000L
 
     @Before
@@ -50,7 +52,8 @@ class PageScrollbarFeatureTest {
                 layout(0, 0, 36, 1000)
             }
         scrollbarEnabled = true
-        scrollbarPosition = PageScrollbarPosition.RIGHT
+        scrollbarPositionMode = PageScrollbarPositionMode.RIGHT
+        viewportHorizontalBounds = 0f to 1000f
         currentTimeMs = 1000L
     }
 
@@ -152,14 +155,86 @@ class PageScrollbarFeatureTest {
 
     @Test
     fun `GIVEN left position preference WHEN feature starts and updates THEN positions scrollbar on left`() {
-        scrollbarPosition = PageScrollbarPosition.LEFT
+        scrollbarPositionMode = PageScrollbarPositionMode.LEFT
         val feature = createFeature()
         feature.start()
 
         assertEquals(PageScrollbarPosition.LEFT, scrollbarView.position)
 
-        scrollbarPosition = PageScrollbarPosition.RIGHT
+        scrollbarPositionMode = PageScrollbarPositionMode.RIGHT
         engineView.emitScroll(scrollY = 100f, zoom = 2f, isUserInteraction = true)
+        assertEquals(PageScrollbarPosition.RIGHT, scrollbarView.position)
+        feature.stop()
+    }
+
+    @Test
+    fun `GIVEN auto position mode WHEN user scrolls from left or right half THEN moves scrollbar to matching side`() {
+        scrollbarPositionMode = PageScrollbarPositionMode.AUTO
+        val feature = createFeature()
+        feature.start()
+
+        assertEquals(PageScrollbarPosition.RIGHT, scrollbarView.position)
+
+        engineView.emitScroll(scrollY = 0f, zoom = 2f, isUserInteraction = false)
+
+        engineView.recordedTouchPoint = PointF(200f, 500f)
+        engineView.emitScroll(scrollY = 200f, zoom = 2f, isUserInteraction = true)
+        assertEquals(PageScrollbarPosition.LEFT, scrollbarView.position)
+
+        engineView.recordedTouchPoint = PointF(800f, 500f)
+        engineView.emitScroll(scrollY = 400f, zoom = 2f, isUserInteraction = true)
+        assertEquals(PageScrollbarPosition.RIGHT, scrollbarView.position)
+        feature.stop()
+    }
+
+    @Test
+    fun `GIVEN auto position mode WHEN user scrolls inside center dead zone THEN retains current side`() {
+        scrollbarPositionMode = PageScrollbarPositionMode.AUTO
+        val feature = createFeature()
+        feature.start()
+
+        engineView.emitScroll(scrollY = 0f, zoom = 2f, isUserInteraction = false)
+
+        engineView.recordedTouchPoint = PointF(200f, 500f)
+        engineView.emitScroll(scrollY = 200f, zoom = 2f, isUserInteraction = true)
+        assertEquals(PageScrollbarPosition.LEFT, scrollbarView.position)
+
+        engineView.recordedTouchPoint = PointF(510f, 500f)
+        engineView.emitScroll(scrollY = 400f, zoom = 2f, isUserInteraction = true)
+        assertEquals(PageScrollbarPosition.LEFT, scrollbarView.position)
+        feature.stop()
+    }
+
+    @Test
+    fun `GIVEN auto position mode WHEN programmatic scroll occurs THEN does not switch sides`() {
+        scrollbarPositionMode = PageScrollbarPositionMode.AUTO
+        val feature = createFeature()
+        feature.start()
+
+        engineView.emitScroll(scrollY = 0f, zoom = 2f, isUserInteraction = false)
+        engineView.recordedTouchPoint = PointF(150f, 500f)
+        engineView.emitScroll(scrollY = 300f, zoom = 2f, isUserInteraction = false)
+
+        assertEquals(PageScrollbarPosition.RIGHT, scrollbarView.position)
+        feature.stop()
+    }
+
+    @Test
+    fun `GIVEN auto position mode in offset window WHEN user scrolls THEN compares against viewport midpoint`() {
+        scrollbarPositionMode = PageScrollbarPositionMode.AUTO
+        viewportHorizontalBounds = 400f to 1000f
+        val feature = createFeature()
+        feature.start()
+
+        engineView.emitScroll(scrollY = 0f, zoom = 2f, isUserInteraction = false)
+
+        // Midpoint of [400, 1000] is 700, so 550 is in the left half of the viewport.
+        engineView.recordedTouchPoint = PointF(550f, 500f)
+        engineView.emitScroll(scrollY = 200f, zoom = 2f, isUserInteraction = true)
+        assertEquals(PageScrollbarPosition.LEFT, scrollbarView.position)
+
+        engineView.recordedTouchPoint = PointF(850f, 500f)
+        engineView.emitScroll(scrollY = 400f, zoom = 2f, isUserInteraction = true)
         assertEquals(PageScrollbarPosition.RIGHT, scrollbarView.position)
         feature.stop()
     }
@@ -171,7 +246,8 @@ class PageScrollbarFeatureTest {
             scrollbarView = scrollbarView,
             isEnabled = { scrollbarEnabled },
             getTrackBounds = { 0 to 1000 },
-            getPosition = { scrollbarPosition },
+            getPositionMode = { scrollbarPositionMode },
+            getViewportHorizontalBounds = { viewportHorizontalBounds },
             mainDispatcher = UnconfinedTestDispatcher(),
             clockMs = { currentTimeMs },
         )
@@ -183,6 +259,7 @@ class PageScrollbarFeatureTest {
         private val scrollStateFlow = MutableStateFlow(VerticalScrollState())
         val scrollToCalls = mutableListOf<Pair<Float, Float>>()
         var deferMetrics: Boolean = false
+        var recordedTouchPoint: PointF? = null
         private var pendingMetricsCallback: ((Int?) -> Unit)? = null
 
         override val verticalScrollPosition = MutableStateFlow(0f)
@@ -212,6 +289,8 @@ class PageScrollbarFeatureTest {
         }
 
         override fun getVisibleViewportHeight(): Int = visibleHeightPx
+
+        override fun getLastTouchPoint(): PointF? = recordedTouchPoint?.let { PointF(it.x, it.y) }
 
         override fun requestDocumentHeight(onResult: (Int?) -> Unit) {
             if (deferMetrics) {

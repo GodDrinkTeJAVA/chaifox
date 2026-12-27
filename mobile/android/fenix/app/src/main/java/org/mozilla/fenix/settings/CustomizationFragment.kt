@@ -33,7 +33,7 @@ import org.mozilla.fenix.GleanMetrics.CustomizeMenu
 import org.mozilla.fenix.GleanMetrics.PullToRefreshInBrowser
 import org.mozilla.fenix.GleanMetrics.ToolbarSettings
 import org.mozilla.fenix.R
-import org.mozilla.fenix.browser.scrollbar.PageScrollbarPosition
+import org.mozilla.fenix.browser.scrollbar.PageScrollbarPositionMode
 import org.mozilla.fenix.components.toolbar.ToolbarPosition
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.components
@@ -453,19 +453,31 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
             isChecked = context.components.settings.isDynamicToolbarEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
+        val pageScrollbarAutoPreference =
+            requirePreference<RadioButtonPreference>(R.string.pref_key_page_scrollbar_auto)
         val pageScrollbarLeftPreference =
             requirePreference<RadioButtonPreference>(R.string.pref_key_page_scrollbar_left)
         val pageScrollbarRightPreference =
             requirePreference<RadioButtonPreference>(R.string.pref_key_page_scrollbar_right)
         val settings = requireComponents.settings
-        val pageScrollbarPosition = settings.pageScrollbarPosition
-        pageScrollbarLeftPreference.setCheckedWithoutClickListener(pageScrollbarPosition == PageScrollbarPosition.LEFT)
-        pageScrollbarRightPreference.setCheckedWithoutClickListener(
-            pageScrollbarPosition == PageScrollbarPosition.RIGHT
+        val pageScrollbarPositionMode = settings.pageScrollbarPositionMode
+        pageScrollbarAutoPreference.setCheckedWithoutClickListener(
+            pageScrollbarPositionMode == PageScrollbarPositionMode.AUTO
         )
-        addToRadioGroup(pageScrollbarLeftPreference, pageScrollbarRightPreference)
+        pageScrollbarLeftPreference.setCheckedWithoutClickListener(
+            pageScrollbarPositionMode == PageScrollbarPositionMode.LEFT
+        )
+        pageScrollbarRightPreference.setCheckedWithoutClickListener(
+            pageScrollbarPositionMode == PageScrollbarPositionMode.RIGHT
+        )
+        addToRadioGroup(
+            pageScrollbarAutoPreference,
+            pageScrollbarLeftPreference,
+            pageScrollbarRightPreference,
+        )
 
         val updatePageScrollbarPositionVisibility = { visible: Boolean ->
+            pageScrollbarAutoPreference.isVisible = visible
             pageScrollbarLeftPreference.isVisible = visible
             pageScrollbarRightPreference.isVisible = visible
         }

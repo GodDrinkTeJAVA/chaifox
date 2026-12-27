@@ -6,7 +6,7 @@ Chaifox is a fork of [Firefox for Android (Nightly)](https://github.com/mozilla-
 
 - **Draggable Page Scrollbar**
   - Overlay vertical scrollbar that fades in while scrolling, auto-hides when idle, and lets you scrub across the entire document height by dragging.
-  - Configurable under **Settings → Customize → Gestures** (*Show scrollbar* toggle + **Left / Right** placement).
+  - Configurable under **Settings → Customize → Gestures** (*Show scrollbar* toggle + **Auto / Left / Right** placement, where **Auto** follows the half of the screen you scroll from).
   - Hides Gecko's built-in non-draggable root vertical overlay scrollbar on Android so only a single page scrollbar appears, while keeping horizontal and inner scrollable container scrollbars intact.
 - **Anchored Floating Context Menu**
   - Replaces the centered modal dialog with a compact floating popup anchored beside and vertically centered on the long-press point (clamped to safe screen bounds), keeping top actions like *Open Link in New Tab* within easier reach.

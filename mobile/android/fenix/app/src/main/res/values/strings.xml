@@ -1334,6 +1334,8 @@
     <string name="preference_gestures_dynamic_toolbar">Scroll to hide toolbar</string>
     <!-- Preference for showing a draggable scrollbar while scrolling web pages -->
     <string name="preference_gestures_page_scrollbar">Show scrollbar</string>
+    <!-- Preference for automatically positioning the draggable scrollbar on the side being scrolled -->
+    <string name="preference_gestures_page_scrollbar_auto">Auto</string>
     <!-- Preference for positioning the draggable scrollbar on the left side -->
     <string name="preference_gestures_page_scrollbar_left">Left</string>
     <!-- Preference for positioning the draggable scrollbar on the right side -->

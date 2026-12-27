@@ -31,7 +31,8 @@ class PageScrollbarFeature(
     private val scrollbarView: PageScrollbarView,
     private val isEnabled: () -> Boolean,
     private val getTrackBounds: () -> Pair<Int, Int>,
-    private val getPosition: () -> PageScrollbarPosition = { PageScrollbarPosition.RIGHT },
+    private val getPositionMode: () -> PageScrollbarPositionMode = { PageScrollbarPositionMode.RIGHT },
+    private val getViewportHorizontalBounds: () -> Pair<Float, Float> = { 0f to 0f },
     private val customTabSessionId: String? = null,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val clockMs: () -> Long = SystemClock::uptimeMillis,
@@ -60,7 +61,7 @@ class PageScrollbarFeature(
         scrollbarView.onDragStart = ::onDragStart
         scrollbarView.onDragScroll = ::onDragScroll
         scrollbarView.onDragEnd = ::onDragEnd
-        scrollbarView.setPosition(getPosition())
+        updateScrollbarPosition(isUserScroll = false)
 
         if (!isEnabled()) {
             scrollbarView.hideImmediately()
@@ -137,7 +138,6 @@ class PageScrollbarFeature(
         currentScrollXCss = state.scrollX
         currentZoom = state.zoom.takeIf { it > 0f } ?: 1f
 
-        scrollbarView.setPosition(getPosition())
         val (trackTop, trackBottom) = getTrackBounds()
         scrollbarView.updateTrackBounds(trackTop, trackBottom)
 
@@ -156,6 +156,7 @@ class PageScrollbarFeature(
         currentScrollYCss = state.scrollY
 
         val shouldShow = state.isUserInteraction && scrollChanged
+        updateScrollbarPosition(isUserScroll = shouldShow)
         if (shouldRefreshDocumentMetrics(state.scrollY, viewportHeightCss, shouldShow)) {
             if (shouldShow && documentHeightCss <= 0f) {
                 pendingShowOnMetrics = true
@@ -288,6 +289,38 @@ class PageScrollbarFeature(
         return (effectiveDocumentHeightCss - viewportHeightCss).coerceAtLeast(0f)
     }
 
+    private fun updateScrollbarPosition(isUserScroll: Boolean) {
+        val resolvedPosition =
+            when (getPositionMode()) {
+                PageScrollbarPositionMode.LEFT -> PageScrollbarPosition.LEFT
+                PageScrollbarPositionMode.RIGHT -> PageScrollbarPosition.RIGHT
+                PageScrollbarPositionMode.AUTO -> {
+                    if (!isUserScroll) {
+                        return
+                    }
+                    resolveAutoPosition()
+                }
+            }
+        scrollbarView.setPosition(resolvedPosition)
+    }
+
+    private fun resolveAutoPosition(): PageScrollbarPosition {
+        val touchPoint = engineView.getLastTouchPoint() ?: return scrollbarView.position
+        val (viewportLeft, viewportRight) = getViewportHorizontalBounds()
+        val viewportWidth = viewportRight - viewportLeft
+        if (viewportWidth <= 0f) {
+            return scrollbarView.position
+        }
+
+        val centerX = viewportLeft + viewportWidth / 2f
+        val deadZoneHalfWidth = viewportWidth * AUTO_CENTER_DEAD_ZONE_HALF_RATIO
+        return when {
+            touchPoint.x < centerX - deadZoneHalfWidth -> PageScrollbarPosition.LEFT
+            touchPoint.x > centerX + deadZoneHalfWidth -> PageScrollbarPosition.RIGHT
+            else -> scrollbarView.position
+        }
+    }
+
     private fun resetPageScrollState() {
         documentHeightCss = 0f
         currentScrollXCss = 0f
@@ -310,6 +343,7 @@ class PageScrollbarFeature(
         private const val SCROLL_EPSILON_CSS = 0.5f
         private const val MIN_SCROLLABLE_DELTA_CSS = 16f
         private const val MIN_DISPATCH_DELTA_CSS = 1f
+        private const val AUTO_CENTER_DEAD_ZONE_HALF_RATIO = 0.05f
         internal const val METRICS_REFRESH_INTERVAL_MS = 250L
     }
 }

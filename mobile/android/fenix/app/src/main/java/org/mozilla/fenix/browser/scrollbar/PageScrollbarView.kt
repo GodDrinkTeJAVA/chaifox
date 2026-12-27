@@ -30,6 +30,13 @@ enum class PageScrollbarPosition {
     RIGHT,
 }
 
+/** User preference controlling which edge displays the page scrollbar. */
+enum class PageScrollbarPositionMode {
+    AUTO,
+    LEFT,
+    RIGHT,
+}
+
 /**
  * Overlay vertical scrollbar for web pages that fades in during scrolling and supports dragging to scrub across the
  * full document height.
