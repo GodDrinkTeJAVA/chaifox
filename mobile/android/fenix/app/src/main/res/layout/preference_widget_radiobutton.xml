@@ -9,6 +9,7 @@
     android:id="@+id/constraintLayout"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:minHeight="@dimen/radio_button_preference_height"
     android:orientation="horizontal"
     android:baselineAligned="false">
 
@@ -29,22 +30,27 @@
     <TextView
         android:id="@+id/title"
         android:layout_width="0dp"
-        android:layout_marginStart="@dimen/radiobutton_preference_margin_start"
         android:layout_height="wrap_content"
-        android:minHeight="@dimen/radio_button_preference_height"
-        android:gravity="center|start"
+        android:layout_marginStart="@dimen/radiobutton_preference_margin_start"
+        android:layout_marginTop="@dimen/radio_button_preference_vertical"
         android:layout_marginEnd="@dimen/radio_button_preference_horizontal"
+        android:gravity="center_vertical|start"
         tools:text="@tools:sample/lorem"
         android:textAlignment="viewStart"
         android:textAppearance="?android:attr/textAppearanceListItem"
-        app:layout_constraintTop_toTopOf="@id/radio_button"
+        app:layout_constraintBottom_toTopOf="@id/widget_summary"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@id/radio_button"/>
+        app:layout_constraintStart_toEndOf="@id/radio_button"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_chainStyle="packed"
+        app:layout_goneMarginBottom="@dimen/radio_button_preference_vertical" />
 
     <TextView
         android:id="@+id/widget_summary"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="@dimen/radio_button_preference_vertical"
         android:textAlignment="viewStart"
         android:textAppearance="?android:attr/textAppearanceSmall"
         android:textColor="?android:attr/textColorSecondary"
