@@ -26,16 +26,14 @@ internal data class MenuPosition(
 )
 
 /**
- * Calculates the top-left coordinates for a floating context menu positioned next to [anchor] and vertically centered
- * on it while staying within [safeBounds]. When [anchor] is null, the menu is centered inside [safeBounds].
+ * Calculates the top-left coordinates for a floating context menu centered on [anchor] while staying within
+ * [safeBounds]. When [anchor] is null, the menu is centered inside [safeBounds].
  */
 internal fun calculateMenuPosition(
     anchor: PointF?,
     safeBounds: Rect,
     menuWidth: Int,
     menuHeight: Int,
-    horizontalOffset: Int,
-    isRtl: Boolean = false,
 ): MenuPosition {
     val safeLeft = safeBounds.left
     val safeTop = safeBounds.top
@@ -55,39 +53,15 @@ internal fun calculateMenuPosition(
     val touchX = anchor.x.roundToInt()
     val touchY = anchor.y.roundToInt()
 
-    val rightCandidate = touchX + horizontalOffset
-    val leftCandidate = touchX - horizontalOffset - menuWidth
-
-    val fitsRight = rightCandidate >= safeLeft && rightCandidate + menuWidth <= safeRight
-    val fitsLeft = leftCandidate >= safeLeft && leftCandidate + menuWidth <= safeRight
-
-    val x =
-        when {
-            !isRtl && fitsRight -> rightCandidate
-            !isRtl && fitsLeft -> leftCandidate
-            isRtl && fitsLeft -> leftCandidate
-            isRtl && fitsRight -> rightCandidate
-            else -> {
-                val spaceRight = safeRight - touchX
-                val spaceLeft = touchX - safeLeft
-                val preferred =
-                    if (spaceRight > spaceLeft || (spaceRight == spaceLeft && !isRtl)) {
-                        rightCandidate
-                    } else {
-                        leftCandidate
-                    }
-                preferred.coerceIn(safeLeft, maxLeft)
-            }
-        }
-
+    val x = (touchX - menuWidth / 2).coerceIn(safeLeft, maxLeft)
     val y = (touchY - menuHeight / 2).coerceIn(safeTop, maxTop)
 
     return MenuPosition(x, y)
 }
 
 /**
- * Transparent full-window overlay container that measures and positions a single floating menu card beside an optional
- * screen-space touch anchor while keeping the card inside system bar and screen margins.
+ * Transparent full-window overlay container that measures and positions a single floating menu card centered on an
+ * optional screen-space touch anchor while keeping the card inside system bar and screen margins.
  */
 internal class ContextMenuPopupContainer(
     context: Context,
@@ -97,8 +71,6 @@ internal class ContextMenuPopupContainer(
         context.resources.getDimensionPixelSize(R.dimen.mozac_feature_contextmenu_popup_width)
     private val edgeMarginPx =
         context.resources.getDimensionPixelSize(R.dimen.mozac_feature_contextmenu_popup_edge_margin)
-    private val horizontalOffsetPx =
-        context.resources.getDimensionPixelSize(R.dimen.mozac_feature_contextmenu_popup_horizontal_offset)
 
     private var safeInsets: Insets = Insets.NONE
     private val safeBounds = Rect()
@@ -157,8 +129,6 @@ internal class ContextMenuPopupContainer(
                 safeBounds = safeBounds,
                 menuWidth = child.measuredWidth,
                 menuHeight = child.measuredHeight,
-                horizontalOffset = horizontalOffsetPx,
-                isRtl = layoutDirection == View.LAYOUT_DIRECTION_RTL,
             )
 
         child.layout(

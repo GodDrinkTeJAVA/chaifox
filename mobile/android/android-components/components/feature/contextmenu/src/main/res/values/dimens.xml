@@ -8,5 +8,4 @@
     <dimen name="mozac_feature_contextmenu_popup_elevation">8dp</dimen>
     <dimen name="mozac_feature_contextmenu_popup_stroke_width">1dp</dimen>
     <dimen name="mozac_feature_contextmenu_popup_edge_margin">12dp</dimen>
-    <dimen name="mozac_feature_contextmenu_popup_horizontal_offset">12dp</dimen>
 </resources>
