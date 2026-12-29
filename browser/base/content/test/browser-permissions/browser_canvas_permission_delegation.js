@@ -39,6 +39,8 @@ const ALL_KINDS = [
   "2d-toBlob",
   "windowless-2d-getImageData",
   "windowless-2d-toDataURL",
+  "windowless-xml-2d-getImageData",
+  "windowless-xml-2d-toDataURL",
   "webgl-readPixels",
   "webgl-toDataURL",
   "offscreen-2d-getImageData",
@@ -54,15 +56,12 @@ const MAIN_THREAD_KINDS = ALL_KINDS.filter(
   kind => !kind.startsWith("worker-") && !kind.startsWith("transferred-")
 );
 
-// The randomization tests cover documents that have a window.
-const RANDOMIZATION_KINDS = ALL_KINDS.filter(
-  kind => !kind.startsWith("windowless-")
-);
-
 // Efficient canvas randomization only changes encoded images.
 const ENCODING_KINDS = [
   "2d-toDataURL",
   "2d-toBlob",
+  "windowless-2d-toDataURL",
+  "windowless-xml-2d-toDataURL",
   "webgl-toDataURL",
   "offscreen-2d-convertToBlob",
   "worker-2d-convertToBlob",
@@ -682,7 +681,7 @@ add_task(async function test_randomization_uses_top_level_grant() {
           sameSite,
           expected,
           `same-site frame, ${label}`,
-          RANDOMIZATION_KINDS
+          ALL_KINDS
         );
       });
       Services.perms.removeByType(PERMISSION);
