@@ -99,7 +99,7 @@ describe("Smart actions toolbar menu", () => {
   });
 
   it("says a suggestion came from the model and copies it", async () => {
-    const button = await suggest(page, [
+    const button = await suggestActions(page, [
       { type: "chat", label: "Make it vegan", detail: "Without the beef" },
     ]);
 
@@ -137,7 +137,7 @@ describe("Smart actions toolbar menu", () => {
   });
 
   it("copies debugging details with the whole answer", async () => {
-    const button = await suggest(page, [
+    const button = await suggestActions(page, [
       { type: "chat", label: "Make it vegan" },
       { type: "buy", label: "Dropped as an unknown type" },
     ]);
@@ -192,10 +192,12 @@ describe("Smart actions toolbar menu", () => {
   });
 
   it("copies the prompts it sent with what filled them in", async () => {
-    await suggest(page, [{ type: "chat", label: "Make it vegan" }]);
+    await suggestActions(page, [{ type: "chat", label: "Make it vegan" }]);
     const first = page.win.gBrowser.currentURI.specIgnoringRef;
     await loadInTab(page.tab, newPageUrl());
-    const button = await suggest(page, [{ type: "chat", label: "Double it" }]);
+    const button = await suggestActions(page, [
+      { type: "chat", label: "Double it" },
+    ]);
     const second = page.win.gBrowser.currentURI.specIgnoringRef;
 
     let copied;
@@ -219,14 +221,17 @@ describe("Smart actions toolbar menu", () => {
     );
     const record = copied.requests.at(-1);
     Assert.equal(copied.template, "Suggest for {url}", "Has the template once");
+    Assert.equal(copied.systemTemplate, "", "Has no separate instructions");
     Assert.equal(record.values.url, second, "Has what filled it in");
+    Assert.equal(record.promptVersion, "", "Names a custom prompt's version");
+    Assert.equal(typeof record.flowId, "string", "Joins its telemetry");
     Assert.equal(
       copied.parameters.response_format.json_schema.name,
       "SmartActions",
       "Has the answer's schema once"
     );
     Assert.deepEqual(
-      ["parameters", "template"].filter(key => key in record),
+      ["parameters", "systemTemplate", "template"].filter(key => key in record),
       [],
       "Doesn't repeat them for the request"
     );
@@ -257,13 +262,13 @@ describe("Smart actions toolbar menu", () => {
 
   it("copies the parameters of a request that differ from the latest's", async () => {
     await loadInTab(page.tab, newPageUrl());
-    await suggest(page, [{ type: "chat", label: "Make it vegan" }]);
+    await suggestActions(page, [{ type: "chat", label: "Make it vegan" }]);
     await SpecialPowers.pushPrefEnv({
       set: [["browser.smartwindow.actionsToolbar.disabledActions", "search"]],
     });
     onTestFinished(() => SpecialPowers.popPrefEnv());
     await loadInTab(page.tab, newPageUrl());
-    await suggest(page, [{ type: "chat", label: "Double it" }]);
+    await suggestActions(page, [{ type: "chat", label: "Double it" }]);
 
     const { parameters, requests } = SmartActionsToolbar.sentPrompts(page.win);
 
@@ -283,7 +288,7 @@ describe("Smart actions toolbar menu", () => {
   });
 
   it("refreshes the suggestions", async () => {
-    const button = await suggest(page, [
+    const button = await suggestActions(page, [
       { type: "chat", label: "Make it vegan" },
     ]);
 
@@ -383,7 +388,7 @@ describe("Smart actions toolbar menu", () => {
   });
 
   it("filters cached suggestions without asking again", async () => {
-    const button = await suggest(page, [
+    const button = await suggestActions(page, [
       { type: "chat", label: "Make it vegan" },
       { type: "search", label: "Chili recipes" },
     ]);
@@ -414,7 +419,7 @@ describe("Smart actions toolbar menu", () => {
 
   it("asks again once a type is turned back on", async () => {
     Services.prefs.setStringPref(DISABLED_PREF, "chat");
-    await suggest(page, [{ type: "search", label: "Chili recipes" }]);
+    await suggestActions(page, [{ type: "search", label: "Chili recipes" }]);
 
     Services.prefs.clearUserPref(DISABLED_PREF);
 
@@ -607,7 +612,7 @@ describe("Smart actions toolbar menu", () => {
     });
 
     it("turns the experimental items on", async () => {
-      const button = await suggest(page, [
+      const button = await suggestActions(page, [
         { type: "chat", label: "Make it vegan" },
       ]);
 
@@ -655,9 +660,9 @@ describe("Smart actions toolbar menu", () => {
         "smart-actions-customize-search"
       );
 
-      const { content, respond } = await askForSuggestions(page);
-      Assert.ok(!content.includes("- search:"), "Leaves out search");
-      Assert.ok(content.includes("- chat:"), "Still asks for chats");
+      const { instructions, respond } = await askForSuggestions(page);
+      Assert.ok(!instructions.includes("- search:"), "Leaves out search");
+      Assert.ok(instructions.includes("- chat:"), "Still asks for chats");
       respond(
         JSON.stringify({
           actions: [
@@ -700,7 +705,7 @@ describe("Smart actions toolbar menu", () => {
     });
 
     it("forgets the page's suggestions when the prompt changes", async () => {
-      const button = await suggest(page, [
+      const button = await suggestActions(page, [
         { type: "chat", label: "Make it vegan" },
       ]);
       const { menu, prompts } = await openPromptMenu(page.win, button);
@@ -720,7 +725,7 @@ describe("Smart actions toolbar menu", () => {
       await chooseSubmenuItem(menu, prompts, "[data-placeholder=time]");
       const { content } = await askForSuggestions(page);
 
-      Assert.ok(!content.includes("It's now"), "Leaves out the time");
+      Assert.ok(!content.includes("Now:"), "Leaves out the time");
       Assert.equal(
         Services.prefs.getStringPref(SKIP_PREF),
         "page_text,page_anchors,time"
@@ -764,21 +769,4 @@ function shownItems(menu) {
         !item.hidden && item.dataset.l10nId?.startsWith("smart-actions-menu-")
     )
     .map(item => item.dataset.l10nId);
-}
-
-/**
- * Asks with a prompt naming only the URL and answers with the suggestions.
- *
- * @param {AIWindowTestPage} page
- * @param {Array<object>} actions - What the model answers.
- * @returns {Promise<MozButton>} The first suggestion's button.
- */
-async function suggest(page, actions) {
-  const { respond } = await askForSuggestions(page);
-  respond(JSON.stringify({ actions }));
-  return waitForToolbar(
-    page.win,
-    () => suggestionButtons(page.win)[0],
-    "Waiting for the suggestions"
-  );
 }

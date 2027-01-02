@@ -8,6 +8,7 @@ import mozilla.components.compose.menu.data.MenuItemsGroup
 import mozilla.components.compose.menu.store.CustomizableMenuAction.AttemptedRemovalOfMandatorySection
 import mozilla.components.compose.menu.store.CustomizableMenuAction.BackPressed
 import mozilla.components.compose.menu.store.CustomizableMenuAction.CustomizationStatusChanged
+import mozilla.components.compose.menu.store.CustomizableMenuAction.GroupActionsShown
 import mozilla.components.compose.menu.store.CustomizableMenuAction.Init
 import mozilla.components.compose.menu.store.CustomizableMenuAction.MenuStructureChanged
 import mozilla.components.compose.menu.store.CustomizableMenuAction.Update
@@ -63,7 +64,12 @@ class CustomizableMenuStoreTest {
         val store = CustomizableMenuStore(initialState = initialState)
 
         store.dispatch(
-            MenuStructureChanged(items = groups("b", "a", "d", "c"), hiddenGroupIds = setOf("c"), movedGroupId = "b")
+            MenuStructureChanged(
+                items = groups("b", "a", "d", "c"),
+                hiddenGroupIds = setOf("c"),
+                movedGroupId = "b",
+                method = MenuMoveMethod.DRAG,
+            )
         )
 
         assertEquals(
@@ -98,6 +104,16 @@ class CustomizableMenuStoreTest {
         val store = CustomizableMenuStore(initialState = initialState)
 
         store.dispatch(AttemptedRemovalOfMandatorySection("b"))
+
+        assertEquals(initialState, store.state)
+    }
+
+    @Test
+    fun `WHEN the actions of a group are shown THEN don't change the state`() {
+        val initialState = CustomizableMenuState(menuGroups = groups("a", "b"))
+        val store = CustomizableMenuStore(initialState = initialState)
+
+        store.dispatch(GroupActionsShown("a"))
 
         assertEquals(initialState, store.state)
     }

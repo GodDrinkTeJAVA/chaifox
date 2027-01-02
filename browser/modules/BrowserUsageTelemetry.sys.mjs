@@ -26,7 +26,13 @@ ChromeUtils.defineESModuleGetters(lazy, {
   WindowsInstallsInfo:
     "moz-src:///toolkit/components/utils/WindowsInstallsInfo.sys.mjs",
 
+  CLOSED_DELIVERY_ENABLED_PREF:
+    "moz-src:///browser/components/preferences/NotificationPermissions.sys.mjs",
   clearTimeout: "resource://gre/modules/Timer.sys.mjs",
+  countNotificationSites:
+    "moz-src:///browser/components/preferences/NotificationPermissions.sys.mjs",
+  isClosedDeliveryAvailable:
+    "moz-src:///browser/components/preferences/NotificationPermissions.sys.mjs",
   setTimeout: "resource://gre/modules/Timer.sys.mjs",
 });
 
@@ -548,6 +554,7 @@ export let BrowserUsageTelemetry = {
 
     this._recordUITelemetry();
     this._recordPrefValues();
+    ChromeUtils.idleDispatch(() => this._recordNotificationSiteCounts());
     this.recordPinnedTabsCount();
 
     this._onTabsOpenedTask = new lazy.DeferredTask(
@@ -650,6 +657,7 @@ export let BrowserUsageTelemetry = {
         break;
       case IDLE_DAILY_TOPIC:
         this._recordPrefValues();
+        this._recordNotificationSiteCounts();
         break;
       case "nsPref:changed":
         switch (data) {
@@ -1295,6 +1303,18 @@ export let BrowserUsageTelemetry = {
     this._recordThemePickerValues();
   },
 
+  _recordNotificationSiteCounts() {
+    let counts = lazy.countNotificationSites();
+    Glean.webNotificationPermission.sitesAlways.set(counts.always);
+    Glean.webNotificationPermission.sitesWhenOpen.set(counts.when_open);
+    Glean.webNotificationPermission.sitesBlocked.set(counts.never);
+    if (lazy.isClosedDeliveryAvailable()) {
+      Glean.webNotificationPermission.closedDeliveryEnabled.set(
+        Services.prefs.getBoolPref(lazy.CLOSED_DELIVERY_ENABLED_PREF, false)
+      );
+    }
+  },
+
   /**
    * @returns {boolean}
    */
@@ -1566,7 +1586,10 @@ export let BrowserUsageTelemetry = {
   _onTabGroupUngroup(event) {
     const { metricsContext } = event.detail;
     if (metricsContext.isUserTriggered) {
-      Glean.tabgroup.ungroup.record({ source: metricsContext.telemetrySource });
+      Glean.tabgroup.ungroup.record({
+        id: event.target.id,
+        source: metricsContext.telemetrySource,
+      });
       // Only count explicit user actions (i.e. "Ungroup tabs" in the tab group
       // context menu) toward the total number of tab group ungroup interations.
       // This excludes implicit user actions, e.g. canceling tab group creation.

@@ -14,6 +14,7 @@ import mozilla.components.compose.menu.store.CustomizableMenuAction.AttemptedRem
 import mozilla.components.compose.menu.store.CustomizableMenuAction.BackPressed
 import mozilla.components.compose.menu.store.CustomizableMenuAction.CustomizationStatusChanged
 import mozilla.components.compose.menu.store.CustomizableMenuAction.EditGroupItemsClicked
+import mozilla.components.compose.menu.store.CustomizableMenuAction.GroupActionsShown
 import mozilla.components.compose.menu.store.CustomizableMenuAction.Init
 import mozilla.components.compose.menu.store.CustomizableMenuAction.MenuStructureChanged
 import mozilla.components.compose.menu.store.CustomizableMenuAction.PreviewClicked
@@ -47,8 +48,7 @@ import org.mozilla.fenix.utils.Settings
  * @param cannotHideSectionMessage Localized message telling the user a section cannot be removed from the menu.
  * @param settings [Settings] application settings updated when the browser menu differs from its default structure.
  * @param isCustomizeMenuBannerEnabled Whether the banner promoting the menu customization may be shown, by default
- *   whether menu customization is enabled by Nimbus or the secret setting. If not, customizing the menu leaves the
- *   banner settings untouched.
+ *   whether menu customization is enabled by Nimbus. If not, customizing the menu leaves the banner settings untouched.
  */
 class CustomizeMenuMiddleware(
     private val repository: MenuCustomizationRepository,
@@ -76,6 +76,7 @@ class CustomizeMenuMiddleware(
                 appStore.dispatch(SnackbarAction.ShowSnackbar(title = cannotHideSectionMessage))
             is MenuEvent,
             is Update,
+            is GroupActionsShown,
             is BackPressed,
             is PreviewClicked,
             is EditGroupItemsClicked,

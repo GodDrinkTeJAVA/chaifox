@@ -55,6 +55,7 @@ permalink: /changelog/
   * ⚠️ **Breaking change**: Renamed `ICOIconDecoder` to `IcoIconDecoder`, following the Kotlin naming convention for acronyms. [Bug 2099034](https://bugzilla.mozilla.org/show_bug.cgi?id=2099034)
 * **compose-browser-toolbar**
   * ⚠️ **Breaking change**: Renamed `BrowserToolbarCFR` to `BrowserToolbarCfr`, and `BrowserDisplayToolbarAction.ToolbarCFRShown` and `ToolbarCFRDismissed` to `ToolbarCfrShown` and `ToolbarCfrDismissed`, following the Kotlin naming convention for acronyms. [Bug 2099034](https://bugzilla.mozilla.org/show_bug.cgi?id=2099034)
+  * 🆕 Added `onAnimationShown` to `Action.AnimatedPillAction` and `Action.ShieldCheckRevealAction`, an event dispatched once the label of the pill or the check mark of the shield is fully visible. [Bug 2105961](https://bugzilla.mozilla.org/show_bug.cgi?id=2105961)
 * **compose-cfr**
   * ⚠️ **Breaking change**: Renamed `CFRPopup`, `CFRPopupProperties`, `CFRPopupBackground` and `CFRPopupShape` to `CfrPopup`, `CfrPopupProperties`, `CfrPopupBackground` and `CfrPopupShape`, following the Kotlin naming convention for acronyms. [Bug 2099034](https://bugzilla.mozilla.org/show_bug.cgi?id=2099034)
 * **feature-addons**
@@ -92,6 +93,10 @@ permalink: /changelog/
   * ⚠️ **Breaking change**: Removed the progress bar from `TrackerProtectionDashboard` category rows and the `mozacProtectionsDashboardProgressBar` theme attribute. [Bug 2100545](https://bugzilla.mozilla.org/show_bug.cgi?id=2100545)
   * 🆕 Added an optional `onTrackerCategoryClick` callback to `TrackerProtectionDashboard` for handling taps on category rows. [Bug 2100544](https://bugzilla.mozilla.org/show_bug.cgi?id=2100544)
   * ⚠️ **Breaking change**: Added `TrackerCategory.CRYPTOMINERS`; exhaustive `when` expressions on `TrackerCategory` need a branch for it. [Bug 2108344](https://bugzilla.mozilla.org/show_bug.cgi?id=2108344)
+* **compose-menu**
+  * 🆕 Added `EditMenuGridItemsContent`, the screen showing the items of a grid menu section as pills, shown and hidden, with `CustomizableMenuItemsStore` for its state. [Bug 2109386](https://bugzilla.mozilla.org/show_bug.cgi?id=2109386)
+  * ⚠️ **Breaking change**: Added a required `method` to `CustomizableMenuAction.MenuStructureChanged` and `CustomizableMenuItemsAction.ItemsChanged`, a `MenuMoveMethod` telling whether the user dragged the group or item, chose an action in its bottom sheet or used an accessibility action. [Bug 2112111](https://bugzilla.mozilla.org/show_bug.cgi?id=2112111)
+  * ⚠️ **Breaking change**: Added `CustomizableMenuAction.GroupActionsShown` and `CustomizableMenuItemsAction.ItemActionsShown`, dispatched when a long press shows the bottom sheet with the actions of a menu group or of an item; exhaustive `when` expressions on `CustomizableMenuAction` or `CustomizableMenuItemsAction` need a branch for them. [Bug 2112111](https://bugzilla.mozilla.org/show_bug.cgi?id=2112111)
 
 # 163.0
 * **compose-base**

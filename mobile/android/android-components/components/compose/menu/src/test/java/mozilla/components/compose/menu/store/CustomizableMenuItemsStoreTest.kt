@@ -12,6 +12,7 @@ import mozilla.components.compose.menu.data.StandardMenuItem
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.BackPressed
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.ExpansionToggled
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.Init
+import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.ItemActionsShown
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.ItemsChanged
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.Update
 import mozilla.components.lib.state.Middleware
@@ -72,6 +73,7 @@ class CustomizableMenuItemsStoreTest {
                 items = listOf(item("a"), expandable("more"), item("b")),
                 hiddenItems = emptyList(),
                 movedItemId = "b",
+                method = MenuMoveMethod.DRAG,
             )
         )
 
@@ -89,6 +91,7 @@ class CustomizableMenuItemsStoreTest {
                 items = listOf(item("a"), item("b")),
                 hiddenItems = listOf(expandable("hidden")),
                 movedItemId = "b",
+                method = MenuMoveMethod.DRAG,
             )
         )
 
@@ -106,6 +109,7 @@ class CustomizableMenuItemsStoreTest {
                 items = listOf(item("b"), item("a"), expandable("more")),
                 hiddenItems = emptyList(),
                 movedItemId = "b",
+                method = MenuMoveMethod.DRAG,
             )
         )
 
@@ -151,12 +155,23 @@ class CustomizableMenuItemsStoreTest {
                 items = listOf(expandable("more", item("b")), item("a")),
                 hiddenItems = emptyList(),
                 movedItemId = "more",
+                method = MenuMoveMethod.DRAG,
             )
         )
 
         assertEquals(listOf("more", "a"), store.state.items.map { it.id })
         assertEquals(emptyList<String>(), store.state.hiddenItems.map { it.id })
         assertEquals(setOf("more"), store.state.expandedItemIds)
+    }
+
+    @Test
+    fun `WHEN the actions of an item are shown THEN don't change the state`() {
+        val initialState = CustomizableMenuItemsState(items = listOf(item("a"), item("b")))
+        val store = CustomizableMenuItemsStore(initialState = initialState)
+
+        store.dispatch(ItemActionsShown("a"))
+
+        assertEquals(initialState, store.state)
     }
 
     @Test

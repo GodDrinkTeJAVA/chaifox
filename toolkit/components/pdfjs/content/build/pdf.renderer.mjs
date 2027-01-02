@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.545
- * pdfjsBuild = bfede9ba0
+ * pdfjsVersion = 7.0.570
+ * pdfjsBuild = 8850f3027
  */
 
 ;// ./src/shared/util.js
@@ -7627,7 +7627,7 @@ class RendererMessageHandler {
     this.#connection = null;
   }
   static #sendReady(handler) {
-    const workerVersion = "7.0.545";
+    const workerVersion = "7.0.570";
     const testObj = new Uint8Array();
     handler.send("ready", {
       testObj,

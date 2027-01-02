@@ -120,6 +120,7 @@ import mozilla.components.support.utils.FakeDateTimeProvider
 import mozilla.components.support.utils.INTENT_TYPE_PDF
 import mozilla.components.ui.icons.R as iconsR
 import mozilla.components.ui.tabcounter.R as tabcounterR
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -133,6 +134,7 @@ import org.mozilla.experiments.nimbus.NimbusEventStore
 import org.mozilla.fenix.GleanMetrics.Events
 import org.mozilla.fenix.GleanMetrics.Pip
 import org.mozilla.fenix.GleanMetrics.ReaderMode
+import org.mozilla.fenix.GleanMetrics.TrackingProtection
 import org.mozilla.fenix.GleanMetrics.Translations
 import org.mozilla.fenix.NavGraphDirections
 import org.mozilla.fenix.R
@@ -210,6 +212,8 @@ import org.mozilla.fenix.components.usecases.FenixBrowserUseCases
 import org.mozilla.fenix.components.usecases.ShareUseCases
 import org.mozilla.fenix.ext.directionsEq
 import org.mozilla.fenix.helpers.FenixGleanTestRule
+import org.mozilla.fenix.nimbus.CustomizableMenu
+import org.mozilla.fenix.nimbus.FxNimbus
 import org.mozilla.fenix.nimbus.TrackersBlockedAnimationMode
 import org.mozilla.fenix.settings.ShortcutType
 import org.mozilla.fenix.summarization.SummarizationNavigator
@@ -279,7 +283,12 @@ class BrowserToolbarMiddlewareTest {
         settings.isTabStripEnabled = false
         settings.enableHomepageAsNewTab = false
         settings.enableHomepageTrendingRecentSearch = false
-        settings.isMenuCustomizationScreenEnabled = false
+        FxNimbus.features.customizableMenu.withCachedValue(CustomizableMenu(enabled = false))
+    }
+
+    @After
+    fun tearDown() {
+        FxNimbus.features.customizableMenu.withCachedValue(null)
     }
 
     @Test
@@ -3760,7 +3769,7 @@ class BrowserToolbarMiddlewareTest {
     @Test
     fun `GIVEN the user hid the extensions item WHEN an extension update notification is added THEN the menu button is not highlighted`() =
         runTest(testDispatcher) {
-            settings.isMenuCustomizationScreenEnabled = true
+            FxNimbus.features.customizableMenu.withCachedValue(CustomizableMenu(enabled = true))
             val sectionsInfoFlow =
                 MutableStateFlow<Map<String, CustomizedSectionInfo>?>(
                     mapOf(
@@ -3790,7 +3799,7 @@ class BrowserToolbarMiddlewareTest {
     @Test
     fun `GIVEN the extensions item is hidden and has an update pending WHEN the user shows it again THEN the menu button is highlighted`() =
         runTest(testDispatcher) {
-            settings.isMenuCustomizationScreenEnabled = true
+            FxNimbus.features.customizableMenu.withCachedValue(CustomizableMenu(enabled = true))
             val sectionsInfoFlow =
                 MutableStateFlow<Map<String, CustomizedSectionInfo>?>(
                     mapOf(
@@ -3862,7 +3871,7 @@ class BrowserToolbarMiddlewareTest {
     @Test
     fun `GIVEN a downloads notification WHEN the menu customization is not read yet THEN the menu button is not highlighted until it is read`() =
         runTest(testDispatcher) {
-            settings.isMenuCustomizationScreenEnabled = true
+            FxNimbus.features.customizableMenu.withCachedValue(CustomizableMenu(enabled = true))
             val appStore =
                 AppStore(
                     initialState = AppState(supportedMenuNotifications = setOf(SupportedMenuNotifications.Downloads))
@@ -3920,7 +3929,7 @@ class BrowserToolbarMiddlewareTest {
     @Test
     fun `GIVEN menu customization is on and an extension update notification WHEN the menu sections are read before the tools items THEN the menu button is highlighted only after both are read`() =
         runTest(testDispatcher) {
-            settings.isMenuCustomizationScreenEnabled = true
+            FxNimbus.features.customizableMenu.withCachedValue(CustomizableMenu(enabled = true))
             val appStore =
                 AppStore(
                     initialState =
@@ -4788,12 +4797,14 @@ class BrowserToolbarMiddlewareTest {
         }
 
     @Test
-    fun `GIVEN no animation was shown before WHEN a page with blocked trackers finishes loading THEN the 48 hours start`() =
+    fun `GIVEN no animation was shown before WHEN one becomes visible THEN the 48 hours start`() =
         runTest(testDispatcher) {
             val browserStore = browserStoreWithTabs(protectedTab())
-            buildAnimationStore(browserStore)
-
+            val toolbarStore = buildAnimationStore(browserStore)
             loadPage(browserStore)
+            assertEquals(-1L, settings.trackersBlockedAnimationStartTime)
+
+            reportAnimationShown(toolbarStore)
 
             assertEquals(3.days.inWholeMilliseconds, settings.trackersBlockedAnimationStartTime)
         }
@@ -5120,6 +5131,72 @@ class BrowserToolbarMiddlewareTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             assertStaticShield(toolbarStore)
+        }
+
+    @Test
+    fun `GIVEN a page with blocked trackers finished loading WHEN the trackers pill becomes visible THEN it is recorded`() =
+        runTest(testDispatcher) {
+            val browserStore = browserStoreWithTabs(protectedTab())
+            val toolbarStore = buildAnimationStore(browserStore)
+            loadPage(browserStore)
+            assertAnimationsRecorded(pills = 0)
+
+            reportAnimationShown(toolbarStore)
+
+            assertAnimationsRecorded(pills = 1)
+        }
+
+    @Test
+    fun `GIVEN only the shield animation applies WHEN its check mark becomes visible THEN the shield animation is recorded`() =
+        runTest(testDispatcher) {
+            val browserStore = browserStoreWithTabs(protectedTab())
+            val toolbarStore = buildAnimationStore(browserStore, policy = animationPolicy(isFullAnimationOver = true))
+            loadPage(browserStore)
+
+            reportAnimationShown(toolbarStore)
+
+            assertAnimationsRecorded(shields = 1)
+        }
+
+    @Test
+    fun `GIVEN the trackers pill was visible WHEN it plays again for the same page THEN it is not recorded again`() =
+        runTest(testDispatcher) {
+            val browserStore = browserStoreWithTabs(protectedTab())
+            val toolbarStore = buildAnimationStore(browserStore)
+            loadPage(browserStore)
+            reportAnimationShown(toolbarStore)
+
+            reportAnimationShown(toolbarStore)
+
+            assertAnimationsRecorded(pills = 1)
+        }
+
+    @Test
+    fun `GIVEN the trackers pill was visible WHEN it becomes visible again after a reload THEN it is recorded again`() =
+        runTest(testDispatcher) {
+            val browserStore = browserStoreWithTabs(protectedTab())
+            val toolbarStore = buildAnimationStore(browserStore)
+            loadPage(browserStore)
+            reportAnimationShown(toolbarStore)
+
+            loadPage(browserStore)
+            reportAnimationShown(toolbarStore)
+
+            assertAnimationsRecorded(pills = 2)
+        }
+
+    @Test
+    fun `GIVEN the trackers pill was dropped before it was visible WHEN it still reports that it is visible THEN nothing is recorded`() =
+        runTest(testDispatcher) {
+            val browserStore = browserStoreWithTabs(protectedTab())
+            val toolbarStore = buildAnimationStore(browserStore)
+            loadPage(browserStore)
+            toolbarStore.dispatch(BrowserToolbarAction.EnterEditMode(isPrivate = false))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            reportAnimationShown(toolbarStore)
+
+            assertAnimationsRecorded()
         }
 
     private fun assertEqualsTabCounterButton(expected: TabCounterAction, actual: TabCounterAction) {
@@ -5482,6 +5559,7 @@ class BrowserToolbarMiddlewareTest {
             delayMillis = 2_000L,
             onClick = StartPageActions.SiteInfoClicked,
             testTag = SITE_INFO_SECURE,
+            onAnimationShown = StartPageActions.TrackersBlockedAnimationShown,
             onAnimationFinished = StartPageActions.TrackersBlockedAnimationFinished,
         )
 
@@ -5491,6 +5569,7 @@ class BrowserToolbarMiddlewareTest {
                 testContext.resources.getQuantityString(R.plurals.trackers_blocked_count_2, count, count),
             onClick = StartPageActions.SiteInfoClicked,
             testTag = SITE_INFO_SECURE,
+            onAnimationShown = StartPageActions.TrackersBlockedAnimationShown,
             onAnimationFinished = StartPageActions.TrackersBlockedAnimationFinished,
         )
 
@@ -5504,6 +5583,19 @@ class BrowserToolbarMiddlewareTest {
             ),
             toolbarStore.siteInfo(),
         )
+
+    private fun reportAnimationShown(toolbarStore: BrowserToolbarStore) {
+        toolbarStore.dispatch(StartPageActions.TrackersBlockedAnimationShown)
+        testDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    private fun assertAnimationsRecorded(
+        pills: Int = 0,
+        shields: Int = 0,
+    ) {
+        assertEquals(pills, TrackingProtection.trackersBlockedPillAnimationShown.testGetValue()?.size ?: 0)
+        assertEquals(shields, TrackingProtection.trackersBlockedShieldAnimationShown.testGetValue()?.size ?: 0)
+    }
 
     private fun assertVpnAnimatesFirst(
         vpnState: IPProtectionState,

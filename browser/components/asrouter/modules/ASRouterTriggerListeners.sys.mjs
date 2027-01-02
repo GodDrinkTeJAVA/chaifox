@@ -17,8 +17,14 @@ const lazy = XPCOMUtils.declareLazy({
     "resource:///modules/asrouter/FeatureCalloutBroker.sys.mjs",
   PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+  SearchSERPTelemetryUtils:
+    "moz-src:///browser/components/search/SearchSERPTelemetry.sys.mjs",
+  StructuredMetadataReader:
+    "moz-src:///toolkit/components/pageextractor/StructuredMetadataReader.sys.mjs",
   UrlbarShared: "chrome://browser/content/urlbar/UrlbarShared.mjs",
   clearTimeout: "resource://gre/modules/Timer.sys.mjs",
+  schemaOrgName:
+    "moz-src:///toolkit/components/pageextractor/StructuredMetadataReader.sys.mjs",
   setTimeout: "resource://gre/modules/Timer.sys.mjs",
 
   log: () => {
@@ -816,6 +822,125 @@ export const ASRouterTriggerListeners = new Map([
                 isAddressBarUrlNavigation,
               },
             });
+          }
+        }
+      },
+    },
+  ],
+
+  /**
+   * Notifies the trigger handler once a page has loaded and declares that it's
+   * about one item of a schema.org type that a message has in its params, in
+   * any case since nothing else tells the message's author about a wrong one.
+   * Reading that takes a query to the page, so this only runs while a message
+   * uses it. Skips private windows.
+   */
+  [
+    "pageKindRead",
+    {
+      id: "pageKindRead",
+      _initialized: false,
+      // The last page read in each browser. A load that never shows a page, like
+      // a download, also stops with the page before still there.
+      _pages: new WeakMap(),
+      _triggerHandler: null,
+      _types: new Set(),
+
+      init(triggerHandler, types = []) {
+        if (!this._initialized) {
+          lazy.EveryWindow.registerCallback(
+            this.id,
+            win => {
+              if (!isPrivateWindow(win)) {
+                win.gBrowser.addTabsProgressListener(this);
+              }
+            },
+            win => {
+              if (!isPrivateWindow(win)) {
+                win.gBrowser.removeTabsProgressListener(this);
+              }
+            }
+          );
+          this._initialized = true;
+        }
+        this._triggerHandler = triggerHandler;
+        types.forEach(type => this._types.add(type));
+      },
+
+      uninit() {
+        if (this._initialized) {
+          lazy.EveryWindow.unregisterCallback(this.id);
+          this._initialized = false;
+          this._pages = new WeakMap();
+          this._triggerHandler = null;
+          this._types = new Set();
+        }
+      },
+
+      onStateChange(browser, webProgress, _request, flags) {
+        const { currentURI } = browser;
+        if (
+          webProgress.isTopLevel &&
+          flags & Ci.nsIWebProgressListener.STATE_STOP &&
+          flags & Ci.nsIWebProgressListener.STATE_IS_NETWORK &&
+          (currentURI.schemeIs("http") || currentURI.schemeIs("https"))
+        ) {
+          this._readKinds(browser).catch(console.error);
+        }
+      },
+
+      async _readKinds(browser) {
+        const page = browser.browsingContext?.currentWindowGlobal;
+        if (!page || this._pages.get(browser) === page) {
+          return;
+        }
+        this._pages.set(browser, page);
+        let reader;
+        try {
+          reader = new lazy.StructuredMetadataReader(
+            await page
+              .getActor("PageExtractor")
+              .getStructuredMetadata(undefined, { recordTelemetry: false })
+          );
+        } catch {
+          // The page went away, or is an error page or a PDF.
+          return;
+        }
+        for (const type of [...this._types]) {
+          const items = reader.items.filter(
+            item =>
+              reader.depthOf(item) === 0 &&
+              [item["@type"]]
+                .flat()
+                .some(
+                  name =>
+                    typeof name === "string" &&
+                    lazy.schemaOrgName(name).toLowerCase() ===
+                      type.toLowerCase()
+                )
+          );
+          // A page can declare the same item more than once.
+          if (new Set(items.map(item => item["@id"] ?? item)).size !== 1) {
+            continue;
+          }
+          const pageFacts = items.reduce((facts, item) => ({
+            ...item,
+            ...facts,
+          }));
+          // Either can change during the read or an earlier type's message.
+          if (
+            !this._triggerHandler ||
+            browser.browsingContext?.currentWindowGlobal !== page
+          ) {
+            return;
+          }
+          const result = await this._triggerHandler(browser, {
+            context: { pageFacts, pageKind: type },
+            id: this.id,
+            param: { type },
+          });
+          if (result?.message?.id) {
+            return;
           }
         }
       },
@@ -2249,6 +2374,78 @@ export const ASRouterTriggerListeners = new Map([
           // a fresh visit with its own timer, but does not affect the create
           // count since no new Split View was created.
           this._clearVisit(win);
+        }
+      },
+    },
+  ],
+  [
+    "searchRefinement",
+    {
+      /**
+       * Fires when the user refines an organic search from the search box on
+       * a search engine results page, once the results have loaded and the
+       * new search terms are shown in the address bar.
+       */
+      id: "searchRefinement",
+      _initialized: false,
+      _triggerHandler: null,
+      // WeakMap<browser, string> of the search terms of the last results page
+      // loaded in each browser.
+      _lastSearchTerms: null,
+
+      init(triggerHandler) {
+        this._triggerHandler = triggerHandler;
+        if (!this._initialized) {
+          this._lastSearchTerms = new WeakMap();
+          Services.obs.addObserver(this, "reported-page-with-impression");
+          this._initialized = true;
+        }
+      },
+
+      uninit() {
+        if (this._initialized) {
+          Services.obs.removeObserver(this, "reported-page-with-impression");
+          this._initialized = false;
+          this._triggerHandler = null;
+          this._lastSearchTerms = null;
+        }
+      },
+
+      observe(subject) {
+        const data = subject?.wrappedJSObject;
+        if (!data?.browser) {
+          return;
+        }
+        const { browser, impressionInfo } = data;
+        const win = browser.documentGlobal;
+        const { persist } = win.gURLBar.getBrowserState(browser);
+        const searchTerms = persist?.searchTerms;
+        const previousSearchTerms = this._lastSearchTerms.get(browser);
+        this._lastSearchTerms.set(browser, searchTerms);
+
+        if (
+          impressionInfo.source ===
+            lazy.SearchSERPTelemetryUtils.INCONTENT_SOURCES.SEARCHBOX &&
+          searchTerms &&
+          searchTerms !== previousSearchTerms &&
+          // If the user presses Enter in the search box but no new results page loads,
+          // the search box source stays stored. A later reload or history navigation
+          // could then be falsely reported as a search box refinement. Ignore those
+          // loads so they don't fire the trigger.
+          !(
+            browser.webProgress.loadType &
+            (Ci.nsIDocShell.LOAD_CMD_HISTORY | Ci.nsIDocShell.LOAD_CMD_RELOAD)
+          ) &&
+          !impressionInfo.searchMode &&
+          !impressionInfo.tagged &&
+          persist?.shouldPersist
+        ) {
+          this._triggerHandler(browser, {
+            id: this.id,
+            context: {
+              provider: impressionInfo.provider,
+            },
+          });
         }
       },
     },

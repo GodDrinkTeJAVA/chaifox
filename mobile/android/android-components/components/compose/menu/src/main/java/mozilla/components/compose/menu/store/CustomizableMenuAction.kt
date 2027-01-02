@@ -38,11 +38,13 @@ sealed interface CustomizableMenuAction : Action {
      *   user removed from the menu.
      * @property hiddenGroupIds Ids of the [items] removed from the menu.
      * @property movedGroupId Id of the menu group the user moved.
+     * @property method How the user moved the menu group.
      */
     data class MenuStructureChanged(
         val items: List<MenuItemsGroup>,
         val hiddenGroupIds: Set<String>,
         val movedGroupId: String,
+        val method: MenuMoveMethod,
     ) : CustomizableMenuAction
 
     /**
@@ -74,4 +76,11 @@ sealed interface CustomizableMenuAction : Action {
      * @property groupId Id of the menu group.
      */
     data class EditGroupItemsClicked(val groupId: String) : CustomizableMenuAction
+
+    /**
+     * The bottom sheet with the actions of a menu group was shown, after the user long pressed its drag handle.
+     *
+     * @property groupId Id of the menu group.
+     */
+    data class GroupActionsShown(val groupId: String) : CustomizableMenuAction
 }

@@ -56,6 +56,7 @@ targeting, use separate messages instead.
 - [`newtabFeatureCalloutCheck`](#newtabfeaturecalloutcheck)
 - [`nthTabClosed`](#nthtabclosed)
 - [`nthTabOpened`](#nthtabopened)
+- [`searchRefinement`](#searchrefinement)
 - [`tabGroupCreated`](#tabgroupcreated)
 - [`tabGroupSaved`](#tabgroupsaved)
 - [`tabGroupCollapsed`](#tabgroupcollapsed)
@@ -71,6 +72,7 @@ targeting, use separate messages instead.
 - [`selectableProfilesUpdated`](#selectableprofilesupdated)
 - [`smartWindowNewTab`](#smartwindownewtab)
 - [`nimbusUpdate`](#nimbusupdate)
+- [`pageKindRead`](#pagekindread)
 - [`lastWindowClose`](#lastwindowclose)
 
 ### `openArticleURL`
@@ -457,6 +459,18 @@ Happens when the user opens n or more tabs in a session
 }
 ```
 
+### `searchRefinement`
+
+Happens after the user refines an organic search from the search box on a search results page, once the new results have loaded and the search terms are shown in the address bar. Searches started from Firefox, such as from the address bar, aren't organic: their refinements keep Firefox's partner code, so the trigger doesn't fire for them. It also doesn't fire for link clicks, reloads, Back or Forward, or other result tabs such as Images.
+
+```js
+// The context provides the search provider.
+{
+  trigger: { id: "searchRefinement" },
+  targeting: "provider == 'google'"
+}
+```
+
 ### `tabGroupCreated`
 
 Happens whenever a user creates a tab group.
@@ -757,4 +771,53 @@ countdown; returning starts a fresh one.
   trigger: { id: "splitViewUsed" },
   targeting: "splitViewCreateCount > 1"
 }
+```
+
+### `pageKindRead`
+
+Happens once a page has loaded and its JSON-LD declares that it's about one item of a
+[schema.org type](https://schema.org/docs/full.html) in `params`, such as `Recipe`, `Movie` or
+`Course`. Any type works, in any case. Subtypes aren't inferred, so list each one.
+
+`params` is required.
+
+```js
+{
+  trigger: { id: "pageKindRead", params: ["Event", "MusicEvent", "SportsEvent"] }
+}
+```
+
+The context has `pageKind`, the type that matched as `params` has it, and `pageFacts`, the item as
+the page declares it, by schema.org property. An item declared several times with the same `@id` has
+the properties of all of them, and the first one's when they differ. Sites write the same thing in
+different ways, such as `6` or `"6 servings"`, or `"Italian"` or `["Italian"]`, so try a targeting
+on a few of them.
+
+```js
+// An Italian recipe rated 4 or higher, shown in the selected tab.
+{
+  trigger: { id: "pageKindRead", params: ["Recipe"] },
+  targeting: `pageFacts.aggregateRating.ratingValue >= 4 &&
+    "Italian" in (pageFacts.recipeCuisine || "") && browserIsSelected`
+}
+```
+
+`in` finds a value in text or a list, and needs the `|| ""` for a property that a page can leave out.
+`regExpMatch` throws for anything but text, lists included. From a list of items, such as several
+`offers`, `pageFacts.offers.price` reads only the first.
+
+A page that matches several types triggers once for each, until one shows a message.
+
+It doesn't happen:
+
+- in private windows
+- for a page that lists several items of the type, or has one only as part of another item
+- for a page that declares its type only with Microdata, RDFa or Open Graph, or after it has loaded
+- when a site changes pages without loading them
+- again when someone selects a tab that loaded in the background
+
+```{note}
+  Every page is read when it loads while any message uses this trigger, even one
+  whose targeting never matches. Send such messages through Nimbus instead of
+  building them into Firefox.
 ```

@@ -31,11 +31,13 @@ sealed interface CustomizableMenuItemsAction : Action {
      * @property items The items shown in the menu, in the order they are shown in, as moved.
      * @property hiddenItems The items the user removed from the menu, as moved.
      * @property movedItemId Id of the item the user moved.
+     * @property method How the user moved the item.
      */
     data class ItemsChanged(
         val items: List<CustomizableMenuItem>,
         val hiddenItems: List<CustomizableMenuItem>,
         val movedItemId: String,
+        val method: MenuMoveMethod,
     ) : CustomizableMenuItemsAction
 
     /**
@@ -65,6 +67,13 @@ sealed interface CustomizableMenuItemsAction : Action {
      * @property itemId Id of the item.
      */
     data class AttemptedHideRequiredItem(val itemId: String) : CustomizableMenuItemsAction
+
+    /**
+     * The bottom sheet with the actions of an item was shown, after the user long pressed the item or its drag handle.
+     *
+     * @property itemId Id of the item.
+     */
+    data class ItemActionsShown(val itemId: String) : CustomizableMenuItemsAction
 
     /** The user tapped "Preview" on the screen. */
     data object PreviewClicked : CustomizableMenuItemsAction

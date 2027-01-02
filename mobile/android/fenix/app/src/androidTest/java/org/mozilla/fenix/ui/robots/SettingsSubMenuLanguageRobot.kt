@@ -5,88 +5,117 @@
 package org.mozilla.fenix.ui.robots
 
 import android.util.Log
-import androidx.appcompat.R as appcompatR
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions
-import androidx.test.espresso.matcher.ViewMatchers
-import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.uiautomator.UiScrollable
-import androidx.test.uiautomator.UiSelector
-import org.hamcrest.CoreMatchers
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
+import mozilla.components.compose.base.R as composeBaseR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.helpers.Constants.TAG
-import org.mozilla.fenix.helpers.MatcherHelper.assertUIObjectExists
-import org.mozilla.fenix.helpers.MatcherHelper.itemWithText
+import org.mozilla.fenix.helpers.DataGenerationHelper.getStringResource
 import org.mozilla.fenix.helpers.TestAssetHelper.waitingTime
 import org.mozilla.fenix.helpers.TestHelper.mDevice
-import org.mozilla.fenix.helpers.TestHelper.packageName
-import org.mozilla.fenix.helpers.click
+import org.mozilla.fenix.settings.advanced.LOCALE_LIST_TEST_TAG
 
-class SettingsSubMenuLanguageRobot {
+class SettingsSubMenuLanguageRobot(private val composeTestRule: ComposeTestRule) {
     fun selectLanguage(language: String) {
-        Log.i(TAG, "selectLanguage: Waiting for $waitingTime ms for language list to exist")
-        languagesList().waitForExists(waitingTime)
-        Log.i(TAG, "selectLanguage: Waited for $waitingTime ms for language list to exist")
+        waitForLanguageList()
         Log.i(TAG, "selectLanguage: Trying to click language: $language")
-        languagesList().getChildByText(UiSelector().text(language), language).click()
+        languagesList().performScrollToNode(hasText(language))
+        composeTestRule.onNodeWithText(language).performClick()
         Log.i(TAG, "selectLanguage: Clicked language: $language")
     }
 
     fun selectLanguageSearchResult(languageName: String) {
-        Log.i(TAG, "selectLanguageSearchResult: Waiting for $waitingTime ms for language list to exist")
-        language(languageName).waitForExists(waitingTime)
-        Log.i(TAG, "selectLanguageSearchResult: Waited for $waitingTime ms for language list to exist")
+        waitForText(languageName)
         Log.i(TAG, "selectLanguageSearchResult: Trying to click language: $languageName")
-        language(languageName).click()
+        composeTestRule.onNodeWithText(languageName).performClick()
         Log.i(TAG, "selectLanguageSearchResult: Clicked language: $languageName")
     }
 
-    fun verifyLanguageHeaderIsTranslated(translation: String) = assertUIObjectExists(itemWithText(translation))
+    fun verifyLanguageHeaderIsTranslated(translation: String) = waitForText(translation)
 
     fun verifySelectedLanguage(language: String) {
-        Log.i(TAG, "verifySelectedLanguage: Waiting for $waitingTime ms for language list to exist")
-        languagesList().waitForExists(waitingTime)
-        Log.i(TAG, "verifySelectedLanguage: Waited for $waitingTime ms for language list to exist")
-        assertUIObjectExists(
-            languagesList()
-                .getChildByText(UiSelector().text(language), language, true)
-                .getFromParent(UiSelector().resourceId("$packageName:id/locale_selected_icon"))
-        )
+        waitForLanguageList()
+        Log.i(TAG, "verifySelectedLanguage: Trying to verify that language: $language is selected")
+        languagesList().performScrollToNode(hasText(language))
+        composeTestRule.onNodeWithText(language).assertIsSelected()
+        Log.i(TAG, "verifySelectedLanguage: Verified that language: $language is selected")
     }
 
     fun openSearchBar() {
         Log.i(TAG, "openSearchBar: Trying to click the search bar")
-        onView(withId(R.id.search)).click()
+        composeTestRule.onNodeWithContentDescription(getStringResource(R.string.locale_search_hint)).performClick()
         Log.i(TAG, "openSearchBar: Clicked the search bar")
     }
 
     fun typeInSearchBar(text: String) {
-        Log.i(TAG, "typeInSearchBar: Waiting for $waitingTime ms for search bar to exist")
-        searchBar().waitForExists(waitingTime)
-        Log.i(TAG, "typeInSearchBar: Waited for $waitingTime ms for search bar to exist")
         Log.i(TAG, "typeInSearchBar: Trying to set search bar text to: $text")
-        searchBar().setText(text)
+        composeTestRule.onNode(hasSetTextAction()).performTextReplacement(text)
         Log.i(TAG, "typeInSearchBar: Search bar text was set to: $text")
     }
 
-    fun verifySearchResultsContains(languageName: String) = assertUIObjectExists(language(languageName))
+    fun verifySearchResultsContains(languageName: String) {
+        waitForText(languageName)
+        composeTestRule.onNodeWithText(languageName).assertIsDisplayed()
+    }
 
     fun clearSearchBar() {
         Log.i(TAG, "clearSearchBar: Trying to click the clear search bar button")
-        onView(withId(appcompatR.id.search_close_btn)).click()
+        composeTestRule
+            .onNodeWithContentDescription(
+                getStringResource(composeBaseR.string.text_field_cross_trailing_icon_default_content_description)
+            )
+            .performClick()
         Log.i(TAG, "clearSearchBar: Clicked the clear search bar button")
     }
 
-    fun verifyLanguageListIsDisplayed() = assertUIObjectExists(languagesList())
+    fun verifyLanguageListIsDisplayed() {
+        waitForLanguageList()
+        languagesList().assertIsDisplayed()
+    }
 
-    class Transition {
+    private fun languagesList() = composeTestRule.onNodeWithTag(LOCALE_LIST_TEST_TAG)
+
+    private fun waitForLanguageList() {
+        Log.i(TAG, "waitForLanguageList: Waiting for $waitingTime ms for language list to exist")
+        composeTestRule.waitUntil(waitingTime) {
+            composeTestRule.onAllNodesWithTag(LOCALE_LIST_TEST_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        Log.i(TAG, "waitForLanguageList: Waited for $waitingTime ms for language list to exist")
+    }
+
+    private fun waitForText(text: String) {
+        Log.i(TAG, "waitForText: Waiting for $waitingTime ms for text: $text to exist")
+        composeTestRule.waitUntil(waitingTime) {
+            composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+        Log.i(TAG, "waitForText: Waited for $waitingTime ms for text: $text to exist")
+    }
+
+    class Transition(private val composeTestRule: ComposeTestRule) {
 
         fun goBack(interact: SettingsRobot.() -> Unit): SettingsRobot.Transition {
             Log.i(TAG, "goBack: Waiting for device to be idle")
             mDevice.waitForIdle()
             Log.i(TAG, "goBack: Waited for device to be idle")
             Log.i(TAG, "goBack: Trying to click the navigate up button")
-            goBackButton().perform(ViewActions.click())
+            composeTestRule
+                .onNodeWithContentDescription(
+                    getStringResource(
+                        composeBaseR.string.mozac_compose_base_top_app_bar_navigate_up_content_description
+                    )
+                )
+                .performClick()
             Log.i(TAG, "goBack: Clicked the navigate up button")
 
             SettingsRobot().interact()
@@ -94,11 +123,3 @@ class SettingsSubMenuLanguageRobot {
         }
     }
 }
-
-private fun goBackButton() = onView(CoreMatchers.allOf(ViewMatchers.withContentDescription("Navigate up")))
-
-private fun languagesList() = UiScrollable(UiSelector().resourceId("$packageName:id/locale_list").scrollable(true))
-
-private fun language(name: String) = mDevice.findObject(UiSelector().text(name))
-
-private fun searchBar() = mDevice.findObject(UiSelector().resourceId("$packageName:id/search_src_text"))

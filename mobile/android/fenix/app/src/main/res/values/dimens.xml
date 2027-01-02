@@ -35,10 +35,6 @@
     <dimen name="section_header_padding_top">8dp</dimen>
     <dimen name="dialog_edit_text_horizontal_padding">20dp</dimen>
 
-    <dimen name="tracking_protection_item_height">48dp</dimen>
-    <dimen name="tracking_protection_item_margin_end">16dp</dimen>
-    <dimen name="tracking_protection_item_margin_bottom">18dp</dimen>
-
     <!-- Bottom Sheet Fragment card -->
     <dimen name="bottom_sheet_corner_radius">8dp</dimen>
     <dimen name="bottom_sheet_corner_radius_28dp">28dp</dimen>
@@ -84,15 +80,6 @@
     <dimen name="about_list_margin_top">12dp</dimen>
     <dimen name="about_items_text_size">16sp</dimen>
     <dimen name="about_header_text_line_spacing_extra">4dp</dimen>
-
-    <!-- Locale Settings Fragment -->
-    <dimen name="locale_list_margin">16dp</dimen>
-    <dimen name="locale_item_text_margin_start">32dp</dimen>
-    <dimen name="locale_item_text_margin_end">16dp</dimen>
-    <dimen name="locale_item_text_margin_gone_start">72dp</dimen>
-    <dimen name="locale_item_title_size">16sp</dimen>
-    <dimen name="locale_item_subtitle_size">12sp</dimen>
-    <dimen name="locale_item_height">48dp</dimen>
 
     <!-- Share Fragment -->
     <dimen name="share_recent_apps_background_radius">10dp</dimen>

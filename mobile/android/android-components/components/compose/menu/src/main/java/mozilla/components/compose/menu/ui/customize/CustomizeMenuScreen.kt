@@ -41,10 +41,12 @@ import mozilla.components.compose.base.button.OutlinedButton
 import mozilla.components.compose.base.theme.AcornTheme
 import mozilla.components.compose.menu.R
 import mozilla.components.compose.menu.store.CustomizableMenuAction.EditGroupItemsClicked
+import mozilla.components.compose.menu.store.CustomizableMenuAction.GroupActionsShown
 import mozilla.components.compose.menu.store.CustomizableMenuAction.PreviewClicked
 import mozilla.components.compose.menu.store.CustomizableMenuAction.ResetToDefaultConfirmed
 import mozilla.components.compose.menu.store.CustomizableMenuState
 import mozilla.components.compose.menu.store.CustomizableMenuStore
+import mozilla.components.compose.menu.store.MenuMoveMethod
 import mozilla.components.compose.menu.ui.customize.CustomizeMenuItemKey.DRAG_BAR
 import mozilla.components.compose.menu.ui.customize.CustomizeMenuItemKey.DROP_AREA
 import mozilla.components.compose.menu.ui.customize.CustomizeMenuItemKey.HIDDEN_TITLE
@@ -135,10 +137,19 @@ private fun CustomizeMenuList(
     val itemSpacing = AcornTheme.layout.space.static150
     val announcer = rememberA11yUpdatesAnnouncer()
     var actionsGroupId by rememberSaveable { mutableStateOf<String?>(null) }
-    val onMove = { movedGroupId: String, movedGroups: CustomizeMenuGroups, moveAnnouncement: String ->
-        movedGroups.listIndexOf(movedGroupId)?.let { listState.moveAndKeepVisible(movedGroupId, it) }
-        store.saveMove(dragState.items, movedGroupId, movedGroups)
-        announcer.announce(moveAnnouncement)
+    val onMove =
+        { movedGroupId: String, movedGroups: CustomizeMenuGroups, moveAnnouncement: String, method: MenuMoveMethod ->
+            movedGroups.listIndexOf(movedGroupId)?.let { listState.moveAndKeepVisible(movedGroupId, it) }
+            store.saveMove(dragState.items, movedGroupId, movedGroups, method)
+            announcer.announce(moveAnnouncement)
+        }
+    val onAccessibilityMove = { groupId: String, groups: CustomizeMenuGroups, announcement: String ->
+        onMove(groupId, groups, announcement, MenuMoveMethod.ACCESSIBILITY_ACTION)
+    }
+
+    val onShowActions = { groupId: String ->
+        actionsGroupId = groupId
+        store.dispatch(GroupActionsShown(groupId))
     }
 
     if (!dragState.items.isEmpty) {
@@ -166,9 +177,9 @@ private fun CustomizeMenuList(
                 dragState = dragState,
                 firstIndex = 1,
                 itemSpacing = itemSpacing,
-                onMove = onMove,
+                onMove = onAccessibilityMove,
                 highlightedGroupId = actionsGroupId,
-                onShowActions = { actionsGroupId = it },
+                onShowActions = onShowActions,
                 editAction = { id ->
                     { store.dispatch(EditGroupItemsClicked(id)) }.takeIf { id in menuState.editableGroupIds }
                 },
@@ -196,9 +207,9 @@ private fun CustomizeMenuList(
                 dragState = dragState,
                 firstIndex = dragState.firstHiddenIndex,
                 itemSpacing = itemSpacing,
-                onMove = onMove,
+                onMove = onAccessibilityMove,
                 highlightedGroupId = actionsGroupId,
-                onShowActions = { actionsGroupId = it },
+                onShowActions = onShowActions,
                 isHidden = true,
             )
 
@@ -217,7 +228,9 @@ private fun CustomizeMenuList(
     CustomizeMenuSectionActionsSheetOf(
         groupId = actionsGroupId,
         groups = dragState.items,
-        onMove = onMove,
+        onMove = { groupId, groups, announcement ->
+            onMove(groupId, groups, announcement, MenuMoveMethod.ACTIONS_SHEET)
+        },
         onDismissRequest = { actionsGroupId = null },
     )
 

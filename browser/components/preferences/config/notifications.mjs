@@ -4,8 +4,10 @@
 
 import { Preferences } from "chrome://global/content/preferences/Preferences.mjs";
 import { SettingGroupManager } from "chrome://browser/content/preferences/config/SettingGroupManager.mjs";
-import {
+
+const {
   CLOSED_DELIVERY_AVAILABLE_PREF,
+  CLOSED_DELIVERY_ENABLED_PREF,
   DEFAULT_PERMISSION_PREF,
   WHEN_OPEN_PREF,
   getNotificationSites,
@@ -14,17 +16,34 @@ import {
   isNotificationChange,
   removeNotificationSite,
   setNotificationState,
-} from "chrome://browser/content/preferences/config/notification-permissions.mjs";
+} = ChromeUtils.importESModule(
+  "moz-src:///browser/components/preferences/NotificationPermissions.sys.mjs"
+);
 
-/** @import { NotificationSite, NotificationState } from "chrome://browser/content/preferences/config/notification-permissions.mjs" */
+/** @import { NotificationSite, NotificationState } from "moz-src:///browser/components/preferences/NotificationPermissions.sys.mjs" */
 
 const FILTER_ID = "notificationsFilter";
 const LIST_ID = "notification-sites-list";
 const BLOCK_NEW_REQUESTS_ID = "blockNewNotificationRequests";
 const PERM_DEFAULT_BLOCK = 2;
 const CLOSED_DELIVERY_ID = "closedBrowserNotifications";
-const CLOSED_DELIVERY_ENABLED_PREF =
-  "app.backgroundNotifications.helper.enabled";
+
+const lazy = {};
+
+ChromeUtils.defineLazyGetter(lazy, "siteCategory", function () {
+  return Cc["@mozilla.org/site-category;1"].getService(Ci.nsISiteCategory);
+});
+
+/**
+ * @param {string} siteOrigin
+ * @returns {string} The site's category, such as "social". Telemetry sends this
+ *   instead of the site's address.
+ */
+function siteCategoryFor(siteOrigin) {
+  let principal =
+    Services.scriptSecurityManager.createContentPrincipalFromOrigin(siteOrigin);
+  return lazy.siteCategory.getCategory(principal);
+}
 
 /**
  * Case- and diacritic-insensitive, so searching "uber" matches "über.example".
@@ -313,8 +332,23 @@ Preferences.addSetting(
         document.getElementById(FILTER_ID).focus();
       }
 
-      removeNotificationSite(button.getAttribute("value"));
+      let siteOrigin = button.getAttribute("value");
+      let site = this.sites.find(entry => entry.origin == siteOrigin);
+      removeNotificationSite(siteOrigin);
       announce("notifications-announce-removed", button.dataset.site);
+      if (!site) {
+        return;
+      }
+
+      let category = siteCategoryFor(siteOrigin);
+      Glean.webNotificationPermission.centerPermissionChanged.record({
+        previous_state: site.state,
+        new_state: "removed",
+        site_category: category,
+      });
+      Glean.webNotificationPermission.permissionRevokedPreferences.record({
+        site_category: category,
+      });
     }
 
     setup() {
@@ -369,9 +403,20 @@ Preferences.addSetting(
       if (select.disabled) {
         return;
       }
+      let siteOrigin = select.dataset.origin;
       let state = select.value;
-      setNotificationState(select.dataset.origin, state);
+      let site = this.sites.find(entry => entry.origin == siteOrigin);
+      setNotificationState(siteOrigin, state);
       announce(announcementL10nId(state), select.dataset.site);
+      if (!site) {
+        return;
+      }
+
+      Glean.webNotificationPermission.centerPermissionChanged.record({
+        previous_state: site.state,
+        new_state: state,
+        site_category: siteCategoryFor(siteOrigin),
+      });
     };
   }
 );

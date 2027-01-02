@@ -30,6 +30,7 @@ import mozilla.components.compose.menu.store.CustomizableMenuAction.Update
 import mozilla.components.compose.menu.store.CustomizableMenuState
 import mozilla.components.compose.menu.store.CustomizableMenuStore
 import mozilla.components.compose.menu.store.MenuEvent
+import mozilla.components.compose.menu.store.MenuMoveMethod
 import mozilla.components.support.test.middleware.CaptureActionsMiddleware
 import org.junit.Test
 import org.mozilla.fenix.components.AppStore
@@ -234,6 +235,7 @@ class CustomizeMenuMiddlewareTest {
                     ),
                 hiddenGroupIds = setOf(QUIT_GROUP_ID),
                 movedGroupId = PAGE_CONTROLS_GROUP_ID,
+                method = MenuMoveMethod.DRAG,
             )
         )
 
@@ -275,6 +277,7 @@ class CustomizeMenuMiddlewareTest {
                         ),
                     hiddenGroupIds = emptySet(),
                     movedGroupId = VPN_GROUP_ID,
+                    method = MenuMoveMethod.DRAG,
                 )
             )
 
@@ -332,6 +335,7 @@ class CustomizeMenuMiddlewareTest {
                         ),
                     hiddenGroupIds = setOf(QUIT_GROUP_ID),
                     movedGroupId = VPN_GROUP_ID,
+                    method = MenuMoveMethod.DRAG,
                 )
             )
 
@@ -373,6 +377,7 @@ class CustomizeMenuMiddlewareTest {
                         ),
                     hiddenGroupIds = emptySet(),
                     movedGroupId = PAGE_CONTROLS_GROUP_ID,
+                    method = MenuMoveMethod.DRAG,
                 )
             )
             store.dispatch(
@@ -389,6 +394,7 @@ class CustomizeMenuMiddlewareTest {
                         ),
                     hiddenGroupIds = emptySet(),
                     movedGroupId = PAGE_CONTROLS_GROUP_ID,
+                    method = MenuMoveMethod.DRAG,
                 )
             )
 
@@ -439,6 +445,7 @@ class CustomizeMenuMiddlewareTest {
                     ),
                 hiddenGroupIds = emptySet(),
                 movedGroupId = PAGE_CONTROLS_GROUP_ID,
+                method = MenuMoveMethod.DRAG,
             )
         )
 
@@ -456,6 +463,7 @@ class CustomizeMenuMiddlewareTest {
                     items = groups(*BrowserMenuConfiguration.allSections().map { it.id }.toTypedArray()),
                     hiddenGroupIds = defaultMenuInfo.hiddenSectionIds.toSet(),
                     movedGroupId = TABS_CONTROLS_GROUP_ID,
+                    method = MenuMoveMethod.DRAG,
                 )
             )
 
@@ -482,6 +490,7 @@ class CustomizeMenuMiddlewareTest {
                         ),
                     hiddenGroupIds = setOf(QUIT_GROUP_ID),
                     movedGroupId = QUIT_GROUP_ID,
+                    method = MenuMoveMethod.DRAG,
                 )
             )
 
@@ -528,18 +537,23 @@ class CustomizeMenuMiddlewareTest {
     }
 
     @Test
-    fun `WHEN the screen is shown THEN the items of the tools, accounts and settings, and new tab sections can be edited`() =
-        runTest {
-            createStore(customization = MutableStateFlow(defaultMenuInfo))
-            runCurrent()
+    fun `WHEN the screen is shown THEN the items of every named section can be edited`() = runTest {
+        createStore(customization = MutableStateFlow(defaultMenuInfo))
+        runCurrent()
 
-            captureActions.assertLastAction(Update::class) {
-                assertEquals(
-                    setOf(TOOLS_GROUP_ID, ACCOUNTS_AND_SETTINGS_GROUP_ID, TABS_CONTROLS_GROUP_ID),
-                    it.editableGroupIds,
-                )
-            }
+        captureActions.assertLastAction(Update::class) {
+            assertEquals(
+                setOf(
+                    TOOLS_GROUP_ID,
+                    ACCOUNTS_AND_SETTINGS_GROUP_ID,
+                    TABS_CONTROLS_GROUP_ID,
+                    PAGE_CONTROLS_GROUP_ID,
+                    LIBRARY_GROUP_ID,
+                ),
+                it.editableGroupIds,
+            )
         }
+    }
 
     @Test
     fun `GIVEN the user saved the tools items WHEN the screen is shown THEN show the saved ones`() = runTest {
@@ -639,6 +653,7 @@ class CustomizeMenuMiddlewareTest {
                     items = groups(*BrowserMenuConfiguration.allSections().map { it.id }.toTypedArray()),
                     hiddenGroupIds = defaultMenuInfo.hiddenSectionIds.toSet(),
                     movedGroupId = TABS_CONTROLS_GROUP_ID,
+                    method = MenuMoveMethod.DRAG,
                 )
             )
 
@@ -661,6 +676,7 @@ class CustomizeMenuMiddlewareTest {
                     items = groups(*BrowserMenuConfiguration.allSections().map { it.id }.toTypedArray()),
                     hiddenGroupIds = defaultMenuInfo.hiddenSectionIds.toSet(),
                     movedGroupId = TABS_CONTROLS_GROUP_ID,
+                    method = MenuMoveMethod.DRAG,
                 )
             )
 
@@ -692,6 +708,7 @@ class CustomizeMenuMiddlewareTest {
                     items = groups(*defaultMenuInfo.visibleSectionIds.reversed().toTypedArray()),
                     hiddenGroupIds = emptySet(),
                     movedGroupId = PAGE_CONTROLS_GROUP_ID,
+                    method = MenuMoveMethod.DRAG,
                 )
             )
 
@@ -732,6 +749,7 @@ class CustomizeMenuMiddlewareTest {
                     items = groups(*defaultMenuInfo.visibleSectionIds.reversed().toTypedArray()),
                     hiddenGroupIds = emptySet(),
                     movedGroupId = PAGE_CONTROLS_GROUP_ID,
+                    method = MenuMoveMethod.DRAG,
                 )
             )
 
@@ -748,6 +766,7 @@ class CustomizeMenuMiddlewareTest {
                 items = defaultGroups() + groups(*defaultMenuInfo.hiddenSectionIds.toTypedArray()),
                 hiddenGroupIds = defaultMenuInfo.hiddenSectionIds.toSet(),
                 movedGroupId = VPN_GROUP_ID,
+                method = MenuMoveMethod.DRAG,
             )
         )
 

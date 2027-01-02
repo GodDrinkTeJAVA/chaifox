@@ -48,6 +48,8 @@ import org.mozilla.fenix.nimbus.FxNimbus
 import org.mozilla.fenix.nimbus.HomepageShortcutsRememberExpanded
 import org.mozilla.fenix.nimbus.PowerSavingMode
 import org.mozilla.fenix.nimbus.TopSitesSuggestions
+import org.mozilla.fenix.nimbus.TrackersBlockedAnimation
+import org.mozilla.fenix.nimbus.TrackersBlockedAnimationMode
 import org.mozilla.fenix.settings.PhoneFeature
 import org.mozilla.fenix.settings.ShortcutType
 import org.mozilla.fenix.settings.deletebrowsingdata.DeleteBrowsingDataOnQuitType
@@ -88,6 +90,7 @@ class SettingsTest {
         FxNimbus.features.topSitesSuggestions.withCachedValue(null)
         FxNimbus.features.homepageShortcutsRememberExpanded.withCachedValue(null)
         FxNimbus.features.accountSyncPerDevice.withCachedValue(null)
+        FxNimbus.features.trackersBlockedAnimation.withCachedValue(null)
     }
 
     @Test
@@ -1768,7 +1771,7 @@ class SettingsTest {
     }
 
     @Test
-    fun `GIVEN Nimbus enables menu customization WHEN the user never changed it THEN menu customization is enabled`() {
+    fun `GIVEN Nimbus enables menu customization THEN menu customization is enabled`() {
         FxNimbus.features.customizableMenu.withCachedValue(CustomizableMenu(enabled = true))
 
         assertTrue(settings.isMenuCustomizationScreenEnabled)
@@ -1777,23 +1780,12 @@ class SettingsTest {
     }
 
     @Test
-    fun `GIVEN Nimbus disables menu customization WHEN the user never changed it THEN menu customization is disabled`() {
+    fun `GIVEN Nimbus disables menu customization THEN menu customization is disabled`() {
         FxNimbus.features.customizableMenu.withCachedValue(CustomizableMenu(enabled = false))
 
         assertFalse(settings.isMenuCustomizationScreenEnabled)
 
         FxNimbus.features.customizableMenu.withCachedValue(null)
-    }
-
-    @Test
-    fun `GIVEN menu customization preferences WHEN modified THEN reflect stored values`() {
-        settings.isMenuCustomizationScreenEnabled = true
-
-        assertTrue(settings.isMenuCustomizationScreenEnabled)
-
-        settings.isMenuCustomizationScreenEnabled = false
-
-        assertFalse(settings.isMenuCustomizationScreenEnabled)
     }
 
     @Test
@@ -2081,5 +2073,59 @@ class SettingsTest {
         settings.shouldShowPerDeviceSyncNotice = false
 
         assertFalse(settings.shouldShowPerDeviceSyncNotice)
+    }
+
+    @Test
+    fun `GIVEN the secret setting was never changed WHEN reading the trackers blocked animation THEN it follows Nimbus`() {
+        TrackersBlockedAnimationMode.entries.forEach { mode ->
+            FxNimbus.features.trackersBlockedAnimation.withCachedValue(TrackersBlockedAnimation(mode = mode))
+
+            assertEquals(mode, settings.trackersBlockedAnimationMode)
+        }
+    }
+
+    @Test
+    fun `GIVEN Nimbus shows no trackers blocked animation WHEN the secret setting is turned on THEN the full then subtle animation is used`() {
+        FxNimbus.features.trackersBlockedAnimation.withCachedValue(
+            TrackersBlockedAnimation(mode = TrackersBlockedAnimationMode.CONTROL)
+        )
+
+        settings.shouldShowTrackersBlockedInToolbar = true
+
+        assertEquals(TrackersBlockedAnimationMode.FULL_THEN_SUBTLE, settings.trackersBlockedAnimationMode)
+    }
+
+    @Test
+    fun `GIVEN the secret setting is on WHEN full then none is chosen THEN the full then none animation is used`() {
+        FxNimbus.features.trackersBlockedAnimation.withCachedValue(
+            TrackersBlockedAnimation(mode = TrackersBlockedAnimationMode.CONTROL)
+        )
+        settings.shouldShowTrackersBlockedInToolbar = true
+
+        settings.shouldUseFullThenNoneTrackersBlockedAnimation = true
+
+        assertEquals(TrackersBlockedAnimationMode.FULL_THEN_NONE, settings.trackersBlockedAnimationMode)
+    }
+
+    @Test
+    fun `GIVEN Nimbus shows a trackers blocked animation WHEN the secret setting is turned off THEN no animation is used`() {
+        FxNimbus.features.trackersBlockedAnimation.withCachedValue(
+            TrackersBlockedAnimation(mode = TrackersBlockedAnimationMode.FULL_THEN_NONE)
+        )
+
+        settings.shouldShowTrackersBlockedInToolbar = false
+
+        assertEquals(TrackersBlockedAnimationMode.CONTROL, settings.trackersBlockedAnimationMode)
+    }
+
+    @Test
+    fun `GIVEN Nimbus shows the full then none animation WHEN full then subtle is chosen THEN the full then subtle animation is used`() {
+        FxNimbus.features.trackersBlockedAnimation.withCachedValue(
+            TrackersBlockedAnimation(mode = TrackersBlockedAnimationMode.FULL_THEN_NONE)
+        )
+
+        settings.shouldUseFullThenNoneTrackersBlockedAnimation = false
+
+        assertEquals(TrackersBlockedAnimationMode.FULL_THEN_SUBTLE, settings.trackersBlockedAnimationMode)
     }
 }

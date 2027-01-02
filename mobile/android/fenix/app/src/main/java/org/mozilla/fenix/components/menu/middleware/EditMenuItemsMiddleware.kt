@@ -16,6 +16,7 @@ import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.Attempt
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.BackPressed
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.ExpansionToggled
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.Init
+import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.ItemActionsShown
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.ItemsChanged
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.PreviewClicked
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.Update
@@ -48,8 +49,8 @@ import org.mozilla.fenix.utils.Settings
  *   cannot be removed from the menu.
  * @param settings [Settings] application settings updated when the items differ from their default ones.
  * @param isCustomizeMenuBannerEnabled Whether the banner promoting the menu customization may be shown, by default
- *   whether menu customization is enabled by Nimbus or the secret setting. If not, customizing the items leaves the
- *   banner settings untouched.
+ *   whether menu customization is enabled by Nimbus. If not, customizing the items leaves the banner settings
+ *   untouched.
  */
 class EditMenuItemsMiddleware(
     private val repository: MenuCustomizationRepository,
@@ -78,6 +79,7 @@ class EditMenuItemsMiddleware(
             is AttemptedHideRequiredItem ->
                 appStore.dispatch(SnackbarAction.ShowSnackbar(cannotHideRequiredItemMessage))
             is Update,
+            is ItemActionsShown,
             is ExpansionToggled,
             is PreviewClicked,
             is BackPressed -> Unit
@@ -87,7 +89,8 @@ class EditMenuItemsMiddleware(
     private fun showItems(store: Store<CustomizableMenuItemsState, CustomizableMenuItemsAction>) = scope.launch {
         val sectionInfo =
             repository.customizedSectionsInfo.filterNotNull().first()[sectionId]
-                ?: BrowserMenuConfiguration.defaultSectionsInfo().getValue(sectionId)
+                ?: BrowserMenuConfiguration.defaultSectionsInfo()[sectionId]
+                ?: return@launch
 
         store.dispatch(
             Update(

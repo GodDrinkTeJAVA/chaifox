@@ -20,10 +20,13 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,7 +35,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import mozilla.components.compose.base.R as baseR
@@ -46,9 +51,11 @@ import mozilla.components.compose.menu.data.MenuItemsGroup
 import mozilla.components.compose.menu.data.StandardMenuItem
 import mozilla.components.compose.menu.store.CustomizableMenuAction
 import mozilla.components.compose.menu.store.CustomizableMenuAction.AttemptedRemovalOfMandatorySection
+import mozilla.components.compose.menu.store.CustomizableMenuAction.GroupActionsShown
 import mozilla.components.compose.menu.store.CustomizableMenuAction.MenuStructureChanged
 import mozilla.components.compose.menu.store.CustomizableMenuState
 import mozilla.components.compose.menu.store.CustomizableMenuStore
+import mozilla.components.compose.menu.store.MenuMoveMethod
 import mozilla.components.compose.menu.ui.MenuItemIconRes
 import mozilla.components.lib.state.Middleware
 import mozilla.components.support.test.robolectric.testContext
@@ -58,6 +65,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class CustomizeMenuContentTest {
@@ -796,6 +804,46 @@ class CustomizeMenuContentTest {
     }
 
     @Test
+    fun `WHEN the drag handle of a section is long pressed THEN the store is told once that the actions of that section are shown`() {
+        val actions = mutableListOf<CustomizableMenuAction>()
+        setContent(menuState(shown = listOf(row("Shown 1"), row("Shown 2"))), listOf(capturing(actions)))
+
+        longPressHandle("Shown 1")
+
+        assertEquals(listOf(GroupActionsShown("Shown 1")), actions.filterIsInstance<GroupActionsShown>())
+    }
+
+    @Test
+    fun `WHEN a section is dragged by its handle THEN the store is not told that actions are shown`() {
+        val actions = mutableListOf<CustomizableMenuAction>()
+        val store = setContent(menuState(shown = listOf(row("Shown 1"), row("Shown 2"))), listOf(capturing(actions)))
+
+        dragByHandle(title = "Shown 2", to = { boundsOf("Shown 1").topCenter })
+
+        assertEquals(listOf("Shown 2", "Shown 1"), shownIds(store))
+        assertTrue(actions.none { it is GroupActionsShown })
+    }
+
+    @Test
+    fun `GIVEN the actions of a section are shown WHEN the screen is recreated THEN they are still shown AND the store is not told again`() {
+        val actions = mutableListOf<CustomizableMenuAction>()
+        val store =
+            CustomizableMenuStore(
+                initialState = menuState(shown = listOf(row("Shown 1"), row("Shown 2"))),
+                middleware = listOf(capturing(actions)),
+            )
+        val restorationTester = StateRestorationTester(composeTestRule)
+        restorationTester.setContent { AcornTheme { CustomizeMenuContent(store = store) } }
+        longPressHandle("Shown 1")
+        composeTestRule.onNodeWithText(moveDown).assertIsDisplayed()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeTestRule.onNodeWithText(moveDown).assertIsDisplayed()
+        assertEquals(listOf(GroupActionsShown("Shown 1")), actions.filterIsInstance<GroupActionsShown>())
+    }
+
+    @Test
     fun `WHEN the drag handle of a shown section is long pressed THEN its move up, move down and hide actions are shown`() {
         setContent(menuState(shown = listOf(row("Shown 1"), row("Shown 2"), row("Shown 3"))))
 
@@ -850,7 +898,7 @@ class CustomizeMenuContentTest {
     }
 
     @Test
-    fun `WHEN move down is chosen in the sheet THEN the section is moved and saved like the accessibility action AND the sheet is closed`() {
+    fun `WHEN move down is chosen in the sheet THEN the section is moved and saved as moved from the bottom sheet AND the sheet is closed`() {
         val actions = mutableListOf<CustomizableMenuAction>()
         val store =
             setContent(
@@ -872,6 +920,7 @@ class CustomizeMenuContentTest {
                 items = store.state.menuGroups,
                 hiddenGroupIds = emptySet(),
                 movedGroupId = "Shown 1",
+                method = MenuMoveMethod.ACTIONS_SHEET,
             ),
             actions.filterIsInstance<MenuStructureChanged>().single(),
         )
@@ -1065,20 +1114,32 @@ class CustomizeMenuContentTest {
     }
 
     @Test
+    fun `GIVEN a section of icons whose items can be edited THEN it has the button editing them`() {
+        setContent(menuState(shown = listOf(grid(listOf("Icon 1", "Icon 2"))), editableIds = setOf("grid")))
+
+        composeTestRule
+            .onAllNodes(hasTestTag(EDIT_GROUP_ITEMS_BUTTON_TAG) and sectionAncestor("Icon 1"), useUnmergedTree = true)
+            .assertCountEquals(1)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `GIVEN a section of icons with titles THEN its items are 68dp tall and a too long title is one line ending with an ellipsis`() {
+        val longTitle = "A title much too long for its item"
+        setContent(menuState(shown = listOf(grid(listOf(longTitle, "Icon 2", "Icon 3"))), editableIds = setOf("grid")))
+
+        listOf(longTitle, "Icon 2").forEach {
+            composeTestRule.onNode(hasAnyChild(hasText(it)), useUnmergedTree = true).assertHeightIsEqualTo(68.dp)
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        sectionText(longTitle).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+        assertEquals(1, layouts.single().lineCount)
+        assertTrue(layouts.single().isLineEllipsized(0))
+    }
+
+    @Test
     fun `GIVEN a section of icons without titles THEN its items are 48dp tall`() {
-        val iconsSection =
-            MenuItemsGroup.Grid(
-                id = "icons",
-                items =
-                    (1..5).map {
-                        StandardMenuItem(
-                            title = MenuItemTitle(Text.String("Icon $it")),
-                            icon = MenuItemIconRes(iconsR.drawable.mozac_ic_settings_24),
-                        )
-                    },
-                showTitles = false,
-            )
-        setContent(menuState(shown = listOf(iconsSection)))
+        setContent(menuState(shown = listOf(grid((1..5).map { "Icon $it" }, showTitles = false))))
 
         composeTestRule.onNodeWithContentDescription("Icon 1", useUnmergedTree = true).assertHeightIsEqualTo(48.dp)
     }
@@ -1091,6 +1152,13 @@ class CustomizeMenuContentTest {
             .fetchSemanticsNodes()
             .flatMap { it.config.getOrElse(SemanticsActions.CustomActions) { emptyList() } }
             .map { it.label }
+
+    private fun capturing(
+        actions: MutableList<CustomizableMenuAction>
+    ): Middleware<CustomizableMenuState, CustomizableMenuAction> = { _, next, action ->
+        actions.add(action)
+        next(action)
+    }
 
     private fun setContent(
         state: CustomizableMenuState,
@@ -1273,6 +1341,19 @@ class CustomizeMenuContentTest {
         )
 
     private fun row(title: String) = row(id = title, title)
+
+    private fun grid(titles: List<String>, showTitles: Boolean = true) =
+        MenuItemsGroup.Grid(
+            id = "grid",
+            items =
+                titles.map { title ->
+                    StandardMenuItem(
+                        title = MenuItemTitle(Text.String(title)),
+                        icon = MenuItemIconRes(iconsR.drawable.mozac_ic_settings_24),
+                    )
+                },
+            showTitles = showTitles,
+        )
 
     private fun row(id: String, vararg titles: String) =
         MenuItemsGroup.Row(

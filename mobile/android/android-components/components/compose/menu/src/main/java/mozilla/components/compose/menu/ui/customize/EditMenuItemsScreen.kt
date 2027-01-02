@@ -35,10 +35,12 @@ import mozilla.components.compose.menu.store.CustomizableMenuItemsAction
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.AttemptedEmptySection
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.AttemptedHideRequiredItem
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.ExpansionToggled
+import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.ItemActionsShown
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.ItemsChanged
 import mozilla.components.compose.menu.store.CustomizableMenuItemsAction.PreviewClicked
 import mozilla.components.compose.menu.store.CustomizableMenuItemsState
 import mozilla.components.compose.menu.store.CustomizableMenuItemsStore
+import mozilla.components.compose.menu.store.MenuMoveMethod
 import mozilla.components.compose.menu.ui.customize.CustomizeMenuItemKey.DRAG_BAR
 import mozilla.components.compose.menu.ui.customize.CustomizeMenuItemKey.DROP_AREA
 import mozilla.components.compose.menu.ui.customize.CustomizeMenuItemKey.HIDDEN_TITLE
@@ -210,7 +212,9 @@ private fun EditMenuItemActionsSheetOf(
             ?.map { entry -> entry.copy(result = entry.result?.takeIf { !it.isRefused }) }
     CustomizeMenuActionsSheet(
         actions = sheetActions,
-        onAction = { action, announcement -> actions.onMove(itemId, action.result, announcement) },
+        onAction = { action, announcement ->
+            actions.onMove(itemId, action.result, announcement, MenuMoveMethod.ACTIONS_SHEET)
+        },
         onDismissRequest = onDismissRequest,
     )
 }
@@ -241,15 +245,25 @@ private fun rememberEditMenuItemsActions(
             onExpansionToggle = { itemId ->
                 if (!interactionState.isDraggingOrDropping()) store.dispatch(ExpansionToggled(itemId))
             },
-            onMove = { itemId, moved, announcement ->
+            onMove = { itemId, moved, announcement, method ->
                 if (canChange()) {
                     moved.listIndexOf(itemId)?.let { listState.moveAndKeepVisible(itemId, it) }
-                    store.dispatch(ItemsChanged(items = moved.shown, hiddenItems = moved.hidden, movedItemId = itemId))
+                    store.dispatch(
+                        ItemsChanged(
+                            items = moved.shown,
+                            hiddenItems = moved.hidden,
+                            movedItemId = itemId,
+                            method = method,
+                        )
+                    )
                     announcer.announce(announcement)
                 }
             },
             onRejected = { itemId -> if (canChange()) store.dispatch(attemptedHide(menuItems, itemId)) },
-            onShowActions = onShowActions,
+            onShowActions = { itemId ->
+                onShowActions(itemId)
+                store.dispatch(ItemActionsShown(itemId))
+            },
             announce = { announcement ->
                 if (!interactionState.isDraggingOrDropping()) announcer.announce(announcement)
             },
@@ -257,7 +271,8 @@ private fun rememberEditMenuItemsActions(
     }
 }
 
-private fun attemptedHide(items: CustomizeMenuItems, itemId: String): CustomizableMenuItemsAction =
+/** What to dispatch when the user tries to hide the item with [itemId] of [items], which cannot be hidden. */
+internal fun attemptedHide(items: CustomizeMenuItems, itemId: String): CustomizableMenuItemsAction =
     if (items.isLastShown(itemId) || !items.isRequired(itemId)) {
         AttemptedEmptySection(itemId)
     } else {

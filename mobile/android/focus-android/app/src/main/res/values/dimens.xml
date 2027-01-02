@@ -5,7 +5,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
     <dimen name="activity_horizontal_margin">16dp</dimen>
-    <dimen name="activity_vertical_margin">16dp</dimen>
     <dimen name="material_dialog_corner_radius">28dp</dimen>"
 
     <item name="match_parent" type="dimen">-1</item>
@@ -27,8 +26,6 @@
     <!-- Default values for Material Bottom sheet. -->
     <dimen name="tablet_bottom_sheet_width">@dimen/match_parent</dimen>
     <dimen name="tablet_bottom_sheet_peekheight">64dp</dimen>
-    <!-- Space between the sections of the certificate details card. -->
-    <dimen name="certificate_details_section_spacing">16dp</dimen>
     <!-- Space under the bottom sheet drag handle, larger on websites that present a QWAC. -->
     <dimen name="bottom_sheet_drag_handle_bottom_margin">5dp</dimen>
     <dimen name="bottom_sheet_drag_handle_bottom_margin_qwac">16dp</dimen>

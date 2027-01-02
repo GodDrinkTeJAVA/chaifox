@@ -241,8 +241,7 @@ val oledColorPalette =
 
 val privateColorPalette = oledColorPalette
 
-/** Returns a dark Material color scheme mapped from Acorn. */
-fun acornDarkColorScheme(): ColorScheme =
+private val darkAcornColorScheme: ColorScheme =
     darkColorScheme(
         primary = NovaColors.Violet20,
         onPrimary = NovaColors.Gray80,
@@ -282,8 +281,7 @@ fun acornDarkColorScheme(): ColorScheme =
         surfaceContainerLowest = NovaColors.Gray85,
     )
 
-/** Returns a light Material color scheme mapped from Acorn. */
-fun acornLightColorScheme(): ColorScheme =
+private val lightAcornColorScheme: ColorScheme =
     lightColorScheme(
         primary = NovaColors.Violet70,
         onPrimary = NovaColors.White,
@@ -323,35 +321,42 @@ fun acornLightColorScheme(): ColorScheme =
         surfaceContainerLowest = NovaColors.White,
     )
 
-/** Returns a private Material color scheme mapped from Acorn. */
-fun acornPrivateColorScheme(): ColorScheme = acornOledColorScheme()
+private val oledAcornColorScheme: ColorScheme =
+    darkAcornColorScheme.copy(
+        primaryContainer = NovaColors.Violet70,
+        onPrimaryContainer = NovaColors.Gray20,
+        secondaryContainer = NovaColors.VioletDesaturated80,
+        onSecondaryContainer = NovaColors.Gray20,
+        tertiaryContainer = NovaColors.Gray90,
+        onTertiaryContainer = NovaColors.Gray20,
+        background = NovaColors.Black,
+        onBackground = NovaColors.Gray20,
+        surface = NovaColors.Black,
+        onSurface = NovaColors.Gray20,
+        onSurfaceVariant = NovaColors.Gray40,
+        errorContainer = NovaColors.Red80,
+        onErrorContainer = NovaColors.Gray20,
+        outlineVariant = NovaColors.Gray65,
+        surfaceBright = NovaColors.Gray75,
+        surfaceDim = NovaColors.Black,
+        surfaceContainer = NovaColors.Black,
+        surfaceContainerHigh = NovaColors.Gray90,
+        surfaceContainerHighest = NovaColors.Gray75,
+        surfaceContainerLow = NovaColors.Gray90,
+        surfaceContainerLowest = NovaColors.Black,
+    )
 
-/** Returns an OLED dark Material color scheme mapped from Acorn. */
-fun acornOledColorScheme(): ColorScheme =
-    acornDarkColorScheme()
-        .copy(
-            primaryContainer = NovaColors.Violet70,
-            onPrimaryContainer = NovaColors.Gray20,
-            secondaryContainer = NovaColors.VioletDesaturated80,
-            onSecondaryContainer = NovaColors.Gray20,
-            tertiaryContainer = NovaColors.Gray90,
-            onTertiaryContainer = NovaColors.Gray20,
-            background = NovaColors.Black,
-            onBackground = NovaColors.Gray20,
-            surface = NovaColors.Black,
-            onSurface = NovaColors.Gray20,
-            onSurfaceVariant = NovaColors.Gray40,
-            errorContainer = NovaColors.Red80,
-            onErrorContainer = NovaColors.Gray20,
-            outlineVariant = NovaColors.Gray65,
-            surfaceBright = NovaColors.Gray75,
-            surfaceDim = NovaColors.Black,
-            surfaceContainer = NovaColors.Black,
-            surfaceContainerHigh = NovaColors.Gray90,
-            surfaceContainerHighest = NovaColors.Gray75,
-            surfaceContainerLow = NovaColors.Gray90,
-            surfaceContainerLowest = NovaColors.Black,
-        )
+/** Returns the dark Material color scheme mapped from Acorn. */
+fun acornDarkColorScheme(): ColorScheme = darkAcornColorScheme
+
+/** Returns the light Material color scheme mapped from Acorn. */
+fun acornLightColorScheme(): ColorScheme = lightAcornColorScheme
+
+/** Returns the private Material color scheme mapped from Acorn. */
+fun acornPrivateColorScheme(): ColorScheme = oledAcornColorScheme
+
+/** Returns the OLED dark Material color scheme mapped from Acorn. */
+fun acornOledColorScheme(): ColorScheme = oledAcornColorScheme
 
 // M3 color scheme extensions
 
